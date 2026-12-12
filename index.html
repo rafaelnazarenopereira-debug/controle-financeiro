@@ -7,7 +7,7 @@
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Finanças">
 <title>Controle Financeiro</title>
-<meta name="claude:search" content="Aplicativo de controle financeiro pessoal: agenda diária de ganhos e gastos, contas fixas e variáveis mensais com marcação de pago, previsão de gastos do mês e saldo previsto. Cadastro de vários veículos com ano e modelo, compromissos com aviso, lembretes de vencimento na agenda do celular, registro de abastecimentos e média de consumo km/l e custo por km. Orçamento por categoria e simulador de dívidas e juros para planejar o dinheiro.">
+<meta name="claude:search" content="Aplicativo de controle financeiro pessoal: agenda diária de ganhos e gastos, contas fixas e variáveis mensais com marcação de pago, previsão de gastos do mês e saldo previsto. Cadastro de vários veículos com ano e modelo, compromissos com aviso, lembretes de vencimento na agenda do celular, registro de abastecimentos e média de consumo km/l e custo por km. Análise automática dos gastos comparada a famílias parecidas, com dicas para cortar despesas e quitar dívidas, análise com IA, orçamento por categoria e simulador de dívidas e juros para planejar o dinheiro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -91,9 +91,19 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;b
  <div class="band"><div class="wrap grid">
   <div class="card"><h3>Gastos por categoria</h3><div id="cats"></div></div>
   <div class="card"><h3>Próximos vencimentos e compromissos</h3><div id="prox"></div></div>
-  <div class="card"><h3>O que fazer agora</h3><div id="dicas"></div></div>
  </div></div>
 </section>
+
+<section id="v-analise-wrap" class="band" style="padding-top:0" data-painel><div class="wrap"><div class="card">
+  <div class="row"><h2 style="margin:0;font-size:clamp(22px,3.4vw,28px)">Análise e dicas</h2><span class="sp"></span><span class="note" id="anBase"></span></div>
+  <div id="dicas" style="margin-top:12px"></div>
+  <div id="aiBox" hidden style="margin-top:16px;border-top:1px solid var(--line);padding-top:16px">
+   <div class="row"><h3 style="margin:0">Análise detalhada com IA</h3><span class="sp"></span><button class="btn s" id="aiBtn" type="button">Analisar meus gastos</button></div>
+   <p class="note">O Claude lê o resumo dos seus números (sem nomes de lojas) e escreve um plano para a sua cidade e o seu momento.</p>
+   <div id="aiOut" style="white-space:pre-wrap;line-height:1.6"></div>
+  </div>
+  <p class="note" style="margin-top:14px">Referências: estrutura de gastos das famílias da POF/IBGE 2017-2018 por faixa de renda (aproximada); juros médios do Banco Central em 2026 (rotativo do cartão cerca de 428% ao ano, crédito pessoal cerca de 117% ao ano, consignado privado cerca de 60% ao ano, cheque especial limitado a 8% ao mês). São orientações, não consultoria financeira.</p>
+ </div></div></section>
 
 <section id="v-agenda" class="band" hidden><div class="wrap grid" style="align-items:start">
  <div class="card"><h3>Novo lançamento</h3>
@@ -158,6 +168,27 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;b
 </div></section>
 
 <section id="v-planejar" class="band" hidden><div class="wrap grid" style="align-items:start">
+ <div class="card"><h3>Perfil da família</h3><p class="note">Usado para comparar seus gastos com famílias parecidas.</p>
+  <form id="fPf">
+   <div class="f2"><label>Estado (UF)<select id="pfUf"></select></label>
+   <label>Cidade<input id="pfCid" maxlength="40" placeholder="Ex.: Campinas"></label>
+   <label>Pessoas na casa<input id="pfPes" type="number" min="1" max="20" inputmode="numeric"></label>
+   <label>Saldo atual no banco (R$)<input id="pfSal" type="number" step="0.01" inputmode="decimal" placeholder="negativo se no cheque especial"></label>
+   <label>Limite do cheque especial (R$)<input id="pfLim" type="number" min="0" step="0.01" inputmode="decimal"></label>
+   <label>Reserva de emergência (R$)<input id="pfRes" type="number" min="0" step="0.01" inputmode="decimal"></label>
+   <label>Gasolina na sua cidade (R$/l)<input id="pfGas" type="number" min="0" step="0.01" inputmode="decimal"></label>
+   <label>Etanol na sua cidade (R$/l)<input id="pfEta" type="number" min="0" step="0.01" inputmode="decimal"></label></div>
+   <button class="btn">Salvar perfil</button> <span class="note" id="pfMsg"></span>
+  </form></div>
+ <div class="card"><h3>Suas dívidas</h3><p class="note">Cadastre cada dívida com os juros ao mês (estão no contrato ou na fatura).</p>
+  <form id="fDb">
+   <label>Nome<input id="dbN" required maxlength="40" placeholder="Ex.: Cartão Nubank"></label>
+   <div class="f2"><label>Tipo<select id="dbT"></select></label>
+   <label>Saldo devedor (R$)<input id="dbS" type="number" min="0" step="0.01" required inputmode="decimal"></label>
+   <label>Juros ao mês (%)<input id="dbJ" type="number" min="0" step="0.01" inputmode="decimal" placeholder="deixe vazio para usar a média"></label>
+   <label>Parcela mensal (R$)<input id="dbP" type="number" min="0" step="0.01" inputmode="decimal"></label></div>
+   <button class="btn">Adicionar dívida</button>
+  </form><div id="dbList" style="margin-top:12px"></div></div>
  <div class="card"><h3>Orçamento mensal por categoria</h3><p class="note">Defina um teto de gasto. O painel avisa quando passar.</p><div id="budList"></div></div>
  <div class="card"><h3>Simulador de dívida</h3><p class="note">Veja quanto de juros você paga e quanto economiza pagando um pouco a mais.</p>
   <div class="f2"><label>Saldo devedor (R$)<input id="dP" type="number" value="5000" inputmode="decimal"></label>
@@ -177,12 +208,12 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;b
 
 <script>
 {
-const CATS_OUT=['Moradia','Alimentação','Mercado','Transporte','Combustível','Saúde','Educação','Lazer','Contas (água/luz/net)','Cartão de crédito','Dívidas/Parcelas','Outros'];
+const CATS_OUT=['Moradia','Alimentação','Mercado','Transporte','Combustível','Saúde','Educação','Lazer','Contas (água/luz/net)','Cartão de crédito','Dívidas/Parcelas','Outros','Restaurante/delivery','Vestuário','Higiene e beleza','Assinaturas/streaming'];
 const CATS_IN=['Salário','Renda extra','Vendas','Outros ganhos'];
-const NEED=new Set(['Moradia','Mercado','Alimentação','Transporte','Combustível','Saúde','Educação','Contas (água/luz/net)']);
+const NEED=new Set(['Moradia','Mercado','Alimentação','Transporte','Combustível','Saúde','Educação','Contas (água/luz/net)','Higiene e beleza']);
 const DEBT=new Set(['Cartão de crédito','Dívidas/Parcelas']);
-const COLS=['tx','fix','veh','fuel','bud','ev'];
-const S={tx:[],fix:[],veh:[],fuel:[],bud:[],ev:[]};
+const COLS=['tx','fix','veh','fuel','bud','ev','cfg','debt'];
+const S={tx:[],fix:[],veh:[],fuel:[],bud:[],ev:[],cfg:[],debt:[]};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brl=n=>(n<0?'−':'')+'R$ '+Math.abs(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -269,10 +300,16 @@ function renderComp(){const n0=new Date(),t=today(),sem=['dom','seg','ter','qua'
   L=L.filter(e=>e.d>=t).sort((a,b)=>(a.d+(a.h||'')).localeCompare(b.d+(b.h||''))).slice(0,30);
   const rep={W:'toda semana',M:'todo mês',Y:'todo ano'};
   $('compList').innerHTML=L.length?L.map(x=>{const dt=new Date(x.d+'T12:00');return `<div class="day"><div class="dt">${x.d.slice(8)}<small>${MESES[dt.getMonth()].slice(0,3).toLowerCase()} · ${sem[dt.getDay()]}${x.d===t?' · hoje':''}</small></div><div class="it"><span class="d">${esc(x.desc)}<small>${x.h?esc(x.h):'dia todo'}${x.r?' · '+rep[x.r]:''}${+x.a?' · aviso '+(x.a>=1440?'1 dia':x.a>=60?'1 hora':x.a+' min')+' antes':''}</small></span><button class="x" data-del="ev" data-id="${esc(x.id)}" aria-label="Excluir ${esc(x.desc)}">×</button></div></div>`}).join(''):'<div class="empty">Nenhum compromisso nos próximos meses.</div>'}
+function renderPerfil(){const P=perfil(),f=$('fPf');if(f.contains(document.activeElement))return;
+  if(!$('pfUf').options.length)$('pfUf').innerHTML='<option value="">—</option>'+UFS.map(u=>`<option>${u}</option>`).join('');
+  $('pfUf').value=P.uf||'';$('pfCid').value=P.cidade||'';$('pfPes').value=P.pessoas||'';$('pfSal').value=P.saldo??'';$('pfLim').value=P.limite||'';$('pfRes').value=P.reserva||'';$('pfGas').value=P.gas||'';$('pfEta').value=P.eta||''}
+function renderDebt(){if(!$('dbT').options.length)$('dbT').innerHTML=DTIPOS.map(([k,n,j])=>`<option value="${k}">${n} (~${String(j).replace('.',',')}% a.m.)</option>`).join('');
+  const D=S.debt.slice().sort((a,b)=>(+(b.juros||DT[b.tipo]?.[2]||0))-(+(a.juros||DT[a.tipo]?.[2]||0)));
+  $('dbList').innerHTML=D.length?D.map(d=>{const j=+(d.juros||DT[d.tipo]?.[2]||0);return `<div class="it"><span class="d">${esc(d.nome)}<small>${esc(DT[d.tipo]?.[1]||'')} · ${j.toLocaleString('pt-BR')}% a.m.${d.juros?'':' (média)'}${+d.parcela?' · parcela '+brl(+d.parcela):''}</small></span><span class="v">${brl(+d.saldo)}</span><button class="x" data-del="debt" data-id="${esc(d.id)}" aria-label="Excluir ${esc(d.nome)}">×</button></div>`}).join('')+`<div class="row" style="margin-top:6px"><span class="note">Total</span><span class="sp"></span><b class="v">${brl(D.reduce((s,d)=>s+ +d.saldo,0))}</b></div>`:'<p class="note">Nenhuma dívida cadastrada.</p>'}
 function renderLemb(){const a=S.fix.filter(f=>f.t==='out').map(f=>[f.desc,'todo dia '+f.day+' às 8h',gcal('Vence: '+f.desc,fixStart(f)+'T080000',fixRule(f.day),'Conta '+(f.kind==='var'?'variável':'fixa')+' · '+f.cat,15)])
   .concat(S.ev.map(e=>[e.desc,e.d.slice(8)+'/'+e.d.slice(5,7)+(e.h?' '+e.h:''),gcal(e.desc,e.d.replace(/-/g,'')+'T'+(e.h?e.h.replace(':','')+'00':'080000'),evRule(e),'Compromisso',e.h?60:15)]));
   $('lbList').innerHTML=a.length?a.map(([d,q,u])=>`<div class="it"><span class="d">${esc(d)}<small>${esc(q)}</small></span><a class="btn g s" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener">Google Agenda</a></div>`).join(''):'<p class="note">Cadastre contas fixas, variáveis ou compromissos primeiro.</p>'}
-let DL=null;
+let DL=null;(async()=>{await 0;try{DL=await claude.use('downloads')}catch(e){}})();
 async function saveFile(name,text){
   if(DL){try{await DL.save({filename:name,data:text});return true}catch(e){return false}}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/calendar'}));a.download=name;document.body.appendChild(a);a.click();a.remove();return true}catch(e){return false}}
@@ -284,6 +321,86 @@ function notifyToday(){try{if(!('Notification' in window)||Notification.permissi
 function syncRem(){try{if(!('caches' in window))return;const L=[];const b=new Date();for(let i=0;i<60;i++){const d=new Date(b.getFullYear(),b.getMonth(),b.getDate()+i),ds=ymd(d),{contas,evs}=dueOn(ds);
   contas.forEach(x=>L.push({d:ds,t:'Conta: '+x.desc+' '+brl(+x.v)}));evs.forEach(e=>L.push({d:ds,t:'Compromisso: '+(e.h?e.h+' ':'')+e.desc}))}
   caches.open('fin-data').then(c=>c.put('reminders.json',new Response(JSON.stringify(L)))).catch(()=>{})}catch(e){}}
+
+/* ---------- análise ---------- */
+const UFS=['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
+const SM=1621; // salário mínimo 2026 (R$)
+// tipos de dívida e juros médios ao mês (Banco Central, 2026, aproximados)
+const DTIPOS=[['rot','Cartão de crédito (rotativo)',14.8],['parc','Cartão parcelado / parcelamento de fatura',9],['che','Cheque especial',8],['pes','Empréstimo pessoal',6.7],['csp','Consignado privado (CLT)',4],['csi','Consignado INSS/servidor',1.85],['veic','Financiamento de veículo',2],['imo','Financiamento imobiliário',1],['out','Outra / agiota / loja',5]];
+const DT=Object.fromEntries(DTIPOS.map(x=>[x[0],x]));
+// grupos de consumo (% da despesa de consumo, POF/IBGE 2017-18, aproximado) por faixa de renda familiar
+const GRUPOS={hab:['Moradia e contas',['Moradia','Contas (água/luz/net)']],ali:['Alimentação',['Alimentação','Mercado','Restaurante/delivery']],tra:['Transporte e combustível',['Transporte','Combustível']],sau:['Saúde',['Saúde']],edu:['Educação',['Educação']],laz:['Lazer e assinaturas',['Lazer','Assinaturas/streaming']],ves:['Vestuário',['Vestuário']],hig:['Higiene e beleza',['Higiene e beleza']]};
+const REF={baixa:{hab:39,ali:22,tra:13,sau:6,edu:2.5,laz:1.6,ves:4.5,hig:4},media:{hab:36.6,ali:17.5,tra:18.1,sau:8,edu:4.7,laz:2.5,ves:3.7,hig:3.5},alta:{hab:22.6,ali:7.6,tra:19,sau:8,edu:6,laz:4,ves:3,hig:2}};
+const DICAS={hab:'Renegocie o aluguel, troque lâmpadas por LED, desligue aparelhos em stand-by, revise o plano de internet/celular e peça a tarifa social de energia se tiver direito.',
+ ali:'Planeje o cardápio da semana, compre com lista, prefira atacarejo e feira no fim do dia, compare marcas próprias e corte o delivery (custa 2 a 3 vezes mais que cozinhar).',
+ tra:'Calibre os pneus, faça revisão em dia, dirija sem arrancadas, compare postos pelo app e use etanol quando custar até 70% da gasolina. Avalie carona ou transporte público em alguns dias.',
+ sau:'Peça genéricos, use o Farmácia Popular e compare preços em apps de farmácia. Avalie se o plano de saúde está adequado ao uso da família.',
+ edu:'Verifique bolsas e descontos por pontualidade, e materiais usados ou digitais.',
+ laz:'Revise as assinaturas (streaming, apps, academia sem uso) e cancele as que não usou no último mês. Prefira lazer gratuito em parte dos fins de semana.',
+ ves:'Compre só com lista, espere liquidações e evite parcelar roupas no cartão.',
+ hig:'Compre em maior quantidade nos atacarejos e prefira marcas próprias.'};
+const perfil=()=>S.cfg.find(x=>x.id==='perfil')||{};
+const am=v=>v>0?brl(v):'R$ 0,00';
+function hist(){ // contas fixas (valor mensal) + gastos avulsos dos últimos 90 dias convertidos para média mensal
+  const t=today(),d0=new Date();d0.setDate(d0.getDate()-90);const k0=ymd(d0);
+  const tx=S.tx.filter(x=>x.d>k0&&x.d<=t);if(!tx.length&&!S.fix.length)return null;
+  const first=tx.reduce((a,x)=>x.d<a?x.d:a,t),span=Math.round((new Date(t+'T12:00')-new Date(first+'T12:00'))/864e5)+1,dias=Math.max(14,span),f=30.4/dias;
+  const cat={};let inc=0,out=0;
+  tx.forEach(x=>{const v=x.v*f;if(x.t==='out'){cat[x.cat]=(cat[x.cat]||0)+v;out+=v}else inc+=v});
+  S.fix.forEach(x=>{if(x.t==='out'){cat[x.cat]=(cat[x.cat]||0)+ +x.v;out+= +x.v}else inc+= +x.v});
+  return {cat,inc,out,dias:span}}
+function analisar(c){
+  const P=perfil(),H=hist(),A=[];const add=(n,t,d)=>A.push({n,t,d});
+  if(!H){return {A:[{n:1,t:'Comece a lançar seus ganhos e gastos',d:'Com pelo menos um mês de lançamentos a análise compara você com famílias parecidas. Preencha também o Perfil da família e suas dívidas em Planejar.'}],H}}
+  const renda=H.inc||c.inc,pes=+P.pessoas||0;
+  // 1. cheque especial / saldo negativo
+  if(P.saldo!==undefined&&P.saldo!==''&&+P.saldo<0){const v=-P.saldo;add(3,`Você está no cheque especial: ${brl(v)}`,`Ele custa até 8% ao mês, cerca de ${brl(v*.08)} de juros por mês. É a prioridade nº 1: use a reserva, venda algo que não usa ou troque por um empréstimo mais barato (consignado ou pessoal) para quitar hoje.`)}
+  if(c.saldo<0)add(3,`O mês deve fechar negativo em ${brl(-c.saldo)}`,'Corte agora os gastos variáveis (lazer, delivery, compras não essenciais) e adie o que puder. Não cubra a diferença com o rotativo do cartão.');
+  // 2. dívidas
+  const D=S.debt.map(d=>({...d,j:+(d.juros||DT[d.tipo]?.[2]||5)})).sort((a,b)=>b.j-a.j);
+  if(D.length){const tot=D.reduce((s,d)=>s+ +d.saldo,0),jm=D.reduce((s,d)=>s+d.saldo*d.j/100,0),parc=D.reduce((s,d)=>s+(+d.parcela||0),0);
+    add(jm>renda*.1?3:2,`Dívidas: ${brl(tot)} custam cerca de ${brl(jm)} de juros por mês`,`Ordem para quitar (maior juro primeiro): ${D.map((d,i)=>`${i+1}º ${esc(d.nome)} (${d.j.toLocaleString('pt-BR')}% a.m.)`).join(', ')}. Pague o mínimo nas outras e jogue todo dinheiro extra na primeira da lista.`);
+    if(renda&&parc/renda>.3)add(3,`Parcelas comprometem ${Math.round(parc/renda*100)}% da renda`,'Acima de 30% é zona de risco. Renegocie prazos (no banco ou em mutirões como o Serasa Limpa Nome) para baixar a parcela e parar de atrasar.');
+    D.filter(d=>d.j>4.5&&+d.saldo>300).slice(0,3).forEach(d=>{const alvo=d.j>7?4:1.85,eco=d.saldo*(d.j-alvo)/100;
+      add(2,`Troque a dívida "${esc(d.nome)}" por uma mais barata`,`${esc(d.nome)} cobra ${d.j.toLocaleString('pt-BR')}% ao mês. Um consignado (${alvo===4?'privado, cerca de 4%':'INSS/servidor, até 1,85%'}) ou a portabilidade para outro banco economiza cerca de ${brl(eco)} por mês. Peça propostas em 2 ou 3 bancos e compare o CET.`)})}
+  // 3. comparação com famílias parecidas
+  const faixa=renda<=2*SM?'baixa':renda<=10*SM?'media':'alta',ref=REF[faixa];
+  const cons=Object.entries(H.cat).filter(([k])=>!DEBT.has(k)).reduce((s,x)=>s+x[1],0);
+  const rows=[];
+  if(cons>0)Object.entries(GRUPOS).forEach(([g,[nome,cats]])=>{const v=cats.reduce((s,k)=>s+(H.cat[k]||0),0);const sh=v/cons*100,rf=ref[g];
+    rows.push({g,nome,v,sh,rf});const exc=v-cons*rf/100;
+    if(v>0&&sh>rf*1.3&&exc>50){const alvo=cons*Math.min(sh,rf*1.15)/100;add(sh>rf*1.7?2:1,`${nome}: ${sh.toFixed(0)}% dos seus gastos (referência ${rf.toLocaleString('pt-BR')}%)`,`Você gasta ${brl(v)} por mês${pes?` (${brl(v/pes)} por pessoa)`:''}. Famílias com renda parecida gastam cerca de ${brl(cons*rf/100)}. Chegando a ${brl(alvo)}, sobram ${brl(v-alvo)} por mês. ${DICAS[g]}`)}});
+  const deliv=H.cat['Restaurante/delivery']||0,ali=GRUPOS.ali[1].reduce((s,k)=>s+(H.cat[k]||0),0);
+  if(ali&&deliv/ali>.3)add(1,`Delivery e restaurante são ${Math.round(deliv/ali*100)}% da sua alimentação`,`Trocar metade por comida feita em casa economiza perto de ${brl(deliv*.5*.6)} por mês.`);
+  const hab=GRUPOS.hab[1].reduce((s,k)=>s+(H.cat[k]||0),0);
+  if(renda&&hab/renda>.35)add(2,`Moradia e contas levam ${Math.round(hab/renda*100)}% da renda`,'O ideal é até 30%. Avalie renegociar o aluguel, dividir despesas ou mudar para um imóvel mais barato no próximo contrato.');
+  // 4. combustível e veículos
+  S.veh.forEach(v=>{const f=S.fuel.filter(x=>x.veh===v.id).sort((a,b)=>a.km-b.km);if(f.length<3)return;
+    const st=vehStats(v),l=f[f.length-1],p=f[f.length-2],kl=(l.km-p.km)/l.l;
+    if(st.kml&&kl<st.kml*.85)add(2,`${esc(v.name)}: consumo piorou para ${kl.toFixed(1).replace('.',',')} km/l`,`A média do carro é ${st.kml.toFixed(1).replace('.',',')} km/l. Queda acima de 15% costuma ser pneu murcho, filtro sujo, vela ou injeção: uma revisão simples paga a si mesma.`)});
+  const g=+P.gas,e=+P.eta;
+  if(g&&e&&S.veh.some(v=>v.fuel==='Flex')){const r=e/g;add(r<=.7?1:0,r<=.7?`Abasteça com etanol: está a ${Math.round(r*100)}% da gasolina`:`Abasteça com gasolina: o etanol está a ${Math.round(r*100)}% do preço`,'Regra prática: o etanol compensa quando custa até 70% da gasolina, porque o carro faz cerca de 30% menos km por litro.')}
+  const ult=S.fuel.slice().sort((a,b)=>b.d.localeCompare(a.d))[0];
+  if(ult&&g){const pl=ult.v/ult.l;if(pl>Math.max(g,e||0)*1.05)add(1,`Último abastecimento a ${brl(pl)} por litro`,`Acima do preço que você informou para a sua cidade. Use apps de preço de combustível e programas de fidelidade dos postos.`)}
+  // 5. reserva
+  const res=+P.reserva||0;if(H.out&&res<H.out*3&&!D.length&&c.saldo>0)add(1,'Monte a reserva de emergência',`Meta: ${brl(H.out*3)} a ${brl(H.out*6)} (3 a 6 meses de gastos). Guarde todo mês um valor fixo assim que o salário cair, num investimento com liquidez diária.`);
+  if(!A.length)add(0,'Suas finanças estão equilibradas','Seus gastos estão dentro da referência para famílias parecidas. Continue lançando tudo e direcione a sobra para a reserva e para investimentos.');
+  if(!P.uf||!pes)add(0,'Complete o perfil da família','Em Planejar, informe estado, cidade e quantas pessoas moram na casa para a análise ficar mais precisa.');
+  A.sort((a,b)=>b.n-a.n);return {A,H,rows,faixa,renda,cons}}
+function renderAnalise(c){const R=analisar(c),cor=['var(--grn)','var(--mut)','#d98a00','var(--red)'],tag=['ok','dica','atenção','urgente'];
+  $('anBase').textContent=R.H?`base: contas fixas + ${R.H.dias} dias de lançamentos${R.faixa?' · renda '+{baixa:'até 2 salários',media:'2 a 10 salários',alta:'acima de 10 salários'}[R.faixa]:''}`:'';
+  $('dicas').innerHTML=R.A.map(a=>`<div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:10px 0;border-top:1px solid var(--line)"><span class="tag" style="align-self:start;color:${cor[a.n]};border-color:${cor[a.n]}">${tag[a.n]}</span><b>${a.t}</b><span></span><span style="font-size:15px">${a.d}</span></div>`).join('')+
+   (R.rows&&R.rows.some(r=>r.v>0)?`<details style="margin-top:8px"><summary class="note" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Comparar meus gastos com famílias parecidas</summary><div class="scroll"><table><thead><tr><th>Grupo</th><th class="n">Você</th><th class="n">%</th><th class="n">Referência</th></tr></thead><tbody>${R.rows.map(r=>`<tr><td>${r.nome}</td><td class="n">${brl(r.v)}</td><td class="n ${r.sh>r.rf*1.3?'neg':''}">${r.sh.toFixed(0)}%</td><td class="n">${r.rf.toLocaleString('pt-BR')}%</td></tr>`).join('')}</tbody></table></div></details>`:'');}
+function resumoIA(){const c=calc(cur),R=analisar(c),P=perfil();
+  return {local:{uf:P.uf||'não informado',cidade:P.cidade||'não informada',pessoas:+P.pessoas||null},
+   renda_mensal_media:Math.round(R.renda||0),gasto_mensal_medio:Math.round(R.cons||0),base:R.H?'contas fixas mensais + média mensal dos gastos avulsos de '+R.H.dias+' dias':'sem dados',
+   gastos_por_categoria:R.H?Object.fromEntries(Object.entries(R.H.cat).map(([k,v])=>[k,Math.round(v)])):{},
+   saldo_banco:P.saldo===undefined||P.saldo===''?null:+P.saldo,limite_cheque_especial:+P.limite||null,reserva:+P.reserva||0,
+   previsao_mes_atual:{ganhos:Math.round(c.inc),gastos_previstos:Math.round(c.outPrev),saldo_previsto:Math.round(c.saldo)},
+   dividas:S.debt.map(d=>({tipo:DT[d.tipo]?.[1]||d.tipo,saldo:+d.saldo,juros_mes:+(d.juros||DT[d.tipo]?.[2]||0),parcela:+d.parcela||0})),
+   veiculos:S.veh.map(v=>{const s=vehStats(v);return {modelo:v.model,ano:v.year,combustivel:v.fuel,km_l:+s.kml.toFixed(1),preco_litro_ultimo:+s.pl.toFixed(2),custo_km:+s.ckm.toFixed(2)}}),
+   preco_combustivel_cidade:{gasolina:+P.gas||null,etanol:+P.eta||null}}}
+let SAMPLE=null;(async()=>{await 0;try{SAMPLE=await claude.use('sample');if(SAMPLE)$('aiBox').hidden=false}catch(e){}})();
 
 /* ---------- render ---------- */
 function opts(sel,arr,v){sel.innerHTML=arr.map(a=>`<option${a===v?' selected':''}>${esc(a)}</option>`).join('')}
@@ -312,14 +429,7 @@ function render(){
   const t=today(),n0=new Date(),m0=new Date(n0.getFullYear(),n0.getMonth(),1),m1=new Date(n0.getFullYear(),n0.getMonth()+1,1);
   const nx=monthItems(m0).concat(monthItems(m1)).filter(x=>x.d>=t&&!x.pago&&x.t==='out').concat(evMonth(m0),evMonth(m1)).filter(x=>x.d>=t).sort((a,b)=>(a.d+(a.h||'')).localeCompare(b.d+(b.h||''))).slice(0,8);
   $('prox').innerHTML=nx.length?nx.map(x=>x.ev?`<div class="it"><span class="tag">${x.d.slice(8)}/${x.d.slice(5,7)}</span><span class="d">${esc(x.desc)}<small>compromisso${x.h?' · '+esc(x.h):''}</small></span></div>`:`<div class="it"><span class="tag">${x.d.slice(8)}/${x.d.slice(5,7)}</span><span class="d">${esc(x.desc)}<small>${esc(x.cat)}${x.fixo?(x.kind==='var'?' · variável':' · fixa'):''}${x.pago?' · pago':''}</small></span><span class="v ${x.t}">${x.t==='in'?'+':'−'} ${brl(+x.v)}</span></div>`).join(''):'<div class="empty">Nada agendado daqui pra frente.</div>';
-  // dicas
-  const dc=[];const debt=Object.entries(c.byCat).filter(([k])=>DEBT.has(k)).reduce((s,x)=>s+x[1],0);
-  if(c.inc&&debt/c.inc>.3)dc.push(`Dívidas comem ${Math.round(debt/c.inc*100)}% da renda. Acima de 30% é zona de risco: renegocie e use o simulador em Planejar.`);
-  cats.filter(([k,v])=>bud[k]&&v>bud[k]).forEach(([k,v])=>dc.push(`${esc(k)} passou do orçamento em ${brl(v-bud[k])}.`));
-  if(c.avg)dc.push(`Seu gasto variável médio é ${brl(c.avg)} por dia. Reduzir 10% libera ${brl(c.avg*3)} por mês.`);
-  if(c.saldo>0)dc.push('Pague primeiro o que tem juro mais alto (cartão rotativo, cheque especial).');
-  dc.push('Nunca pague só o mínimo do cartão: o rotativo passa de 10% ao mês.');
-  $('dicas').innerHTML=dc.map(d=>`<p style="margin:0 0 10px">• ${d}</p>`).join('');
+  renderAnalise(c);renderDebt();renderPerfil();
   renderAgenda(c);renderVeh();renderPlan(c);renderLemb();renderComp();notifyToday();syncRem();
 }
 function renderAgenda(c){
@@ -368,7 +478,7 @@ function debtSim(){
 }
 
 /* ---------- eventos ---------- */
-function show(v){document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));}
+function show(v){document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+v&&!(v==='painel'&&s.hasAttribute('data-painel')));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));}
 const route=()=>{const h=location.hash.slice(1);show(['agenda','compromissos','veiculos','planejar'].includes(h)?h:'painel')};
 window.addEventListener('hashchange',route);route();
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b){location.hash=b.dataset.v;}};
@@ -392,6 +502,25 @@ $('lbNot').onclick=async()=>{try{if(!('Notification' in window))throw 0;const p=
   try{const r=await navigator.serviceWorker?.getRegistration();if(r&&'periodicSync' in r)await r.periodicSync.register('lembretes',{minInterval:12*3600*1000})}catch(e){}
   localStorage.removeItem('fin.notif');notifyToday();$('lbMsg').textContent='Avisos ativados: o app avisa as contas e compromissos do dia sempre que for aberto (e, no Android com o app instalado, também em segundo plano, sem horário exato).'}
   catch(e){$('lbMsg').textContent='Este navegador não permite avisos aqui. Use a agenda do celular (botão ao lado), que é o aviso mais confiável.'}};
+$('fPf').onsubmit=e=>{e.preventDefault();if(!mode)return;const n=id=>$(id).value===''?'':+$(id).value;
+  put('cfg',{id:'perfil',uf:$('pfUf').value,cidade:$('pfCid').value.trim(),pessoas:n('pfPes'),saldo:n('pfSal'),limite:n('pfLim'),reserva:n('pfRes'),gas:n('pfGas'),eta:n('pfEta')});
+  document.activeElement.blur();$('pfMsg').textContent='Perfil salvo.';setTimeout(()=>$('pfMsg').textContent='',2500)};
+$('fDb').onsubmit=e=>{e.preventDefault();if(!mode)return;put('debt',{id:uid(),nome:$('dbN').value.trim(),tipo:$('dbT').value,saldo:+$('dbS').value,juros:$('dbJ').value===''?'':+$('dbJ').value,parcela:+$('dbP').value||0});
+  ['dbN','dbS','dbJ','dbP'].forEach(i=>$(i).value='')};
+$('aiBtn').onclick=async()=>{if(!SAMPLE)return;const b=$('aiBtn'),o=$('aiOut');b.disabled=true;b.textContent='Analisando…';o.textContent='';
+  const dados=JSON.stringify(resumoIA());
+  const prompt=`Você é um planejador financeiro brasileiro, direto e prático. Analise os dados financeiros desta família e escreva em português do Brasil, em texto simples (sem markdown, sem asteriscos), com estas partes e títulos em linhas próprias:
+DIAGNÓSTICO (2 a 3 frases sobre a situação geral)
+PRIORIDADES (até 5 ações numeradas, da mais urgente para a menos, cada uma com valor em R$ estimado de economia ou de juros evitados)
+ONDE CORTAR (compare cada categoria com o custo de vida típico do estado/cidade informados e com famílias do mesmo tamanho; diga onde está acima e quanto cortar)
+DÍVIDAS (ordem de pagamento, se vale trocar por crédito mais barato, portabilidade, renegociação)
+COMBUSTÍVEL (se houver veículo: consumo, etanol x gasolina, custo por km)
+PRÓXIMOS 30 DIAS (um plano simples)
+Regras: use só os números fornecidos e referências públicas conhecidas (IBGE, Banco Central, ANP); quando estimar o custo de vida local, diga que é estimativa. Não invente dados da família. Não recomende produtos de bancos específicos. Seja breve: no máximo 350 palavras.
+DADOS: ${dados}`;
+  try{const r=await SAMPLE(prompt,{modelTier:'default',onText:({text})=>{o.textContent=text}});o.textContent=r.text}
+  catch(err){o.textContent=err&&err.code==='rate_limited'?'Muitas análises seguidas. Tente de novo em alguns minutos.':err&&err.code==='not_granted'?'A análise com IA não foi autorizada.':'Não foi possível analisar agora. Tente de novo.';if(err&&err.code==='not_granted')$('aiBox').hidden=true}
+  b.disabled=false;b.textContent='Analisar de novo'};
 $('fVe').onsubmit=e=>{e.preventDefault();if(!mode)return;put('veh',{id:uid(),name:$('veN').value.trim(),model:$('veM').value.trim(),year:$('veA').value.trim(),fuel:$('veC').value});e.target.reset();};
 $('fFu').onsubmit=e=>{e.preventDefault();if(!mode||!$('fuV').value)return;
   const id=uid(),veh=S.veh.find(v=>v.id===$('fuV').value);
@@ -426,6 +555,7 @@ $('demo').onclick=()=>{if(!mode)return;const t=new Date(),k=mKey(t)+'-',d=n=>k+p
   [[28,41200,38.2,229],[14,41610,36.5,221],[2,42005,35.8,214]].forEach(([n,km,l,v],i)=>{put('fuel',{id:'exf'+i,veh:'exv',d:dd(n),km,l,v});put('tx',{id:'fexf'+i,t:'out',d:dd(n),desc:'Abastecimento Carro',v,cat:'Combustível',fuel:'exf'+i})});
   [['c1',900],['c2',300],['c7',250]].forEach(([id,v])=>put('bud',{id,v}));
   put('ev',{id:'exe1',desc:'Dentista',d:dd(-3),h:'14:30',a:60,r:''});put('ev',{id:'exe2',desc:'Revisão do carro',d:dd(-9),h:'',a:1440,r:''});
+  put('cfg',{id:'perfil',uf:'SP',cidade:'Campinas',pessoas:3,saldo:-450,limite:1000,reserva:0,gas:6.29,eta:4.19});put('debt',{id:'exd1',nome:'Cartão de crédito',tipo:'rot',saldo:2300,juros:'',parcela:0});put('debt',{id:'exd2',nome:'Empréstimo pessoal',tipo:'pes',saldo:4000,juros:'',parcela:390});put('tx',{id:'ext9',t:'out',d:ymd(new Date()),desc:'Pizza',v:89,cat:'Restaurante/delivery'});
   $('bkMsg').textContent='Exemplo carregado. Exclua os itens quando for usar de verdade.';location.hash='painel';};
 }
 </script>
