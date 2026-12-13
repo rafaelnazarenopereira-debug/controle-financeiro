@@ -459,6 +459,7 @@ function analisar(c){
   if(g&&e&&S.veh.some(v=>v.fuel==='Flex')){const r=e/g;add(r<=.7?1:0,r<=.7?`Abasteça com etanol: está a ${Math.round(r*100)}% da gasolina`:`Abasteça com gasolina: o etanol está a ${Math.round(r*100)}% do preço`,'Regra prática: o etanol compensa quando custa até 70% da gasolina, porque o carro faz cerca de 30% menos km por litro.')}
   const ult=S.fuel.slice().sort((a,b)=>b.d.localeCompare(a.d))[0];
   if(ult&&g){const pl=ult.v/ult.l;if(pl>Math.max(g,e||0)*1.05)add(1,`Último abastecimento a ${brl(pl)} por litro`,'Acima do preço que você informou para a sua cidade. Use apps de preço de combustível e programas de fidelidade dos postos.')}
+  S.fix.filter(f=>f.t==='out'&&f.n).forEach(f=>{const i=activeIdx(f,nowK());if(i<0)return;const rest=f.n-i-1;if(rest<=2)add(0,`"${esc(f.desc)}" termina em ${mLabel(addK(nowK(),rest)).toLowerCase()}`,`Depois disso sobram ${brl(+f.v)} por mês. Decida já para onde vai esse dinheiro (quitar outra dívida ou guardar), antes que ele suma em gastos.`)});
   const res=+P.reserva||0;if(H.out&&res<H.out*3&&!D.length&&fim>0)add(1,'Monte a reserva de emergência',`Meta: ${brl(H.out*3)} a ${brl(H.out*6)} (3 a 6 meses de gastos). Guarde todo mês um valor fixo assim que o salário cair, num investimento com liquidez diária.`);
   if(!A.length)add(0,'Suas finanças estão equilibradas','Seus gastos estão dentro da referência para famílias parecidas. Continue lançando tudo e direcione a sobra para a reserva e para investimentos.');
   if(!P.uf||!pes)add(0,'Complete o perfil da família','Em Configurações, informe estado, cidade e quantas pessoas moram na casa para a análise ficar mais precisa.');
@@ -555,7 +556,8 @@ function openTx(src,preset={}){const x=src||{},isFix=!!src&&S.fix.some(f=>f.id==
    {id:'cat',label:'Categoria',type:'select',value:x.cat||'',options:o=>(o.t==='in'?CATS_IN:CATS_OUT).map(c=>[c,c]),show:o=>o.t!=='tr'},
    {id:'pay',label:'Pago com',type:'select',value:pay0,options:o=>payOpts(o.t),show:o=>o.t!=='tr',lab:o=>o.t==='in'?'Recebido na conta':'Pago com (conta ou cartão)'},
    {id:'rep',label:'Repetição',type:'select',value:rep0,options:()=>isFix?[['fixa','Fixa: todo mês, mesmo valor'],['var','Variável: todo mês, valor muda'],['parc','Parcelado (boleto/carnê), com fim']]:[['uni','Só esta vez'],['fixa','Fixa: todo mês, mesmo valor'],['var','Variável: todo mês, valor muda'],['parc','Parcelado (boleto/carnê), com fim']],show:o=>o.t!=='tr'&&!isTx},
-   {id:'n',label:'Parcelas',type:'number',value:x.n||'',attrs:'min="1" max="120" step="1" inputmode="numeric" placeholder="1"',show:o=>o.t!=='tr'&&(o.rep==='parc'||(isCard(o)&&o.rep==='uni'&&o.t==='out')),req:o=>o.rep==='parc',lab:o=>o.rep==='parc'?'Número de parcelas':'Parcelas no cartão'},
+   {id:'n',label:'Parcelas',type:'number',value:x.n||'',attrs:'min="1" max="420" step="1" inputmode="numeric"',show:o=>o.t!=='tr'&&(o.rep!=='uni'||(isCard(o)&&o.t==='out')),req:o=>o.rep==='parc',lab:o=>o.rep==='uni'?'Parcelas no cartão':o.rep==='parc'?'Total de parcelas':'Até quando? Nº de meses (vazio = sem fim)'},
+   {id:'pg',label:'Parcelas já pagas antes desta data',type:'number',value:'',attrs:'min="0" max="419" step="1" inputmode="numeric" placeholder="0"',show:o=>!src&&o.t!=='tr'&&o.rep!=='uni'&&+o.n>0},
    {id:'from',label:'Sai da conta',type:'select',value:x.t==='tr'?x.acc:'',options:()=>S.acc.map(a=>[a.id,a.nome]),show:o=>o.t==='tr'},
    {id:'to',label:'Entra na conta',type:'select',value:x.to||'',options:()=>S.acc.map(a=>[a.id,a.nome]),show:o=>o.t==='tr'}];
   const save=o=>{const v=money(o.v);if(!(v>0))return err('Informe um valor maior que zero.');
@@ -563,9 +565,14 @@ function openTx(src,preset={}){const x=src||{},isFix=!!src&&S.fix.some(f=>f.id==
       put('tx',{id:x.id||uid(),t:'tr',d:o.d,v,desc:o.desc.trim()||'Transferência',acc:o.from,to:o.to});return}
     const pay={};if(o.pay.startsWith('a:'))pay.acc=o.pay.slice(2);if(o.pay.startsWith('c:'))pay.card=o.pay.slice(2);
     if(isFix||o.rep!=='uni'){const f={...(isFix?x:{}),id:x.id||uid(),t:o.t,desc:o.desc.trim(),v,cat:o.cat,day:+o.d.slice(8),since:o.d,kind:o.rep==='var'?'var':'fixa'};
-      delete f.acc;delete f.card;delete f.n;Object.assign(f,pay);if(o.rep==='parc'){const n=Math.round(+o.n);if(!(n>=1))return err('Informe o número de parcelas.');f.n=n}put('fix',f)}
+      delete f.acc;delete f.card;delete f.n;Object.assign(f,pay);const n=Math.round(+o.n);
+      if(o.n!==''&&n>=1)f.n=n;else if(o.rep==='parc')return err('Informe o número de parcelas.');
+      const pg=!isFix&&f.n?Math.max(0,Math.round(+o.pg||0)):0;if(pg>=(f.n||1e9))return err('As parcelas já pagas precisam ser menos que o total.');
+      if(pg){const sk=addK(o.d.slice(0,7),-pg);f.since=sk+'-'+pad(Math.min(f.day,dimK(sk)));f.ov={};for(let i=0;i<pg;i++)f.ov[addK(sk,i)]={pago:true}}
+      if(f.n&&f.until)delete f.until;put('fix',f)}
     else{const tx={...x,id:x.id||uid(),t:o.t,d:o.d,desc:o.desc.trim(),v,cat:o.cat};delete tx.acc;delete tx.card;delete tx.n;Object.assign(tx,pay);if(pay.card)tx.n=Math.max(1,Math.round(+o.n||1));put('tx',tx)}};
-  const extra={note:o=>isFix?'Mudanças valem para todos os meses. Para mudar só o valor de um mês, use Contas a pagar.':isCard(o)&&o.rep!=='uni'?'Conta fixa no cartão (ex.: streaming): entra todo mês na fatura.':''};
+  const fimTxt=o=>{if(o.t==='tr'||o.rep==='uni'||!(+o.n>0)||!o.d)return '';const n=Math.round(+o.n),pg=src?0:Math.max(0,Math.round(+o.pg||0)),ini=isFix?(x.since||o.d).slice(0,7):addK(o.d.slice(0,7),-pg);const fim=addK(ini,n-1);return `Última parcela em ${mLabel(fim).toLowerCase()}${pg?`; você está na parcela ${pg+1} de ${n}`:''}. Depois disso a conta some sozinha. `};
+  const extra={note:o=>fimTxt(o)+(isFix?'Mudanças valem para todos os meses. Para mudar só o valor de um mês, use Contas a pagar.':isCard(o)&&o.rep!=='uni'?'Conta fixa no cartão (ex.: streaming): entra todo mês na fatura.':'')};
   if(isFix){extra.del=()=>del('fix',x.id);extra.delLabel='Excluir com histórico';extra.alts=[{label:'Encerrar a partir de '+mLabel(cur),fn:()=>put('fix',{...x,until:addK(cur,-1)})}]}
   else if(isTx)extra.del=()=>del('tx',x.id);
   modal(src?(isFix?'Editar conta mensal':x.t==='tr'?'Editar transferência':'Editar lançamento'):'Novo lançamento',spec,save,extra)}
@@ -610,14 +617,34 @@ function openFuel(f){if(!S.veh.length){openVeh();return}const x=f||{},t=S.tx.fin
     const fu={id,veh:veh.id,d:o.d,km:+o.km,l:+o.l,v:money(o.v)};put('fuel',fu);
     const tx={id:'f'+id,t:'out',d:fu.d,desc:'Abastecimento '+veh.name,v:fu.v,cat:'Combustível',fuel:id};if(o.pay.startsWith('a:'))tx.acc=o.pay.slice(2);if(o.pay.startsWith('c:')){tx.card=o.pay.slice(2);tx.n=1}put('tx',tx)},
   {del:f?()=>{del('tx','f'+x.id);del('fuel',x.id)}:null})}
-function openDebt(d){const x=d||{};modal(d?'Editar dívida':'Nova dívida',[
-  {id:'nome',label:'Nome',value:x.nome||'',req:true,attrs:'maxlength="40" placeholder="Ex.: Empréstimo do banco"'},
+function debtFix(d){return S.fix.find(f=>f.id==='dbt'+d.id)}
+function debtInfo(d){const f=debtFix(d);if(!f||!f.n)return null;const i=activeIdx(f,nowK()),ini=(f.since||'').slice(0,7),fim=addK(ini,f.n-1);
+  const pagas=Object.entries(f.ov||{}).filter(([k,o])=>o.pago&&k>=ini&&k<=fim).length,rest=f.n-pagas;return {n:f.n,pagas,rest,fim,atual:i>=0?i+1:null,falta:rest*(+f.v||0)}}
+function openDebt(d){const x=d||{},lf=d?debtFix(d):null,inf=d?debtInfo(d):null;modal(d?'Editar dívida':'Nova dívida',[
+  {id:'nome',label:'Nome',value:x.nome||'',req:true,attrs:'maxlength="40" placeholder="Ex.: Financiamento do carro"'},
   {id:'tipo',label:'Tipo',type:'select',value:x.tipo||'pes',options:DTIPOS.map(([k,n,j])=>[k,n+' (~'+String(j).replace('.',',')+'% a.m.)'])},
-  {id:'saldo',label:'Saldo devedor (R$)',type:'number',value:x.saldo??'',req:true,attrs:'step="0.01" min="0" inputmode="decimal"'},
+  {id:'saldo',label:'Saldo devedor hoje (R$)',type:'number',value:x.saldo??'',req:true,attrs:'step="0.01" min="0" inputmode="decimal"'},
   {id:'juros',label:'Juros ao mês (%)',type:'number',value:x.juros??'',attrs:'step="0.01" min="0" inputmode="decimal" placeholder="vazio = média do tipo"'},
-  {id:'parcela',label:'Parcela mensal (R$)',type:'number',value:x.parcela||'',attrs:'step="0.01" min="0" inputmode="decimal"'}],
-  o=>{put('debt',{...x,id:x.id||uid(),nome:o.nome.trim(),tipo:o.tipo,saldo:money(o.saldo),juros:num(o.juros),parcela:+o.parcela||0})},
-  {note:'Os juros estão no contrato, no app do banco ou na fatura. Para lançar a parcela todo mês, cadastre também em + Lançar como Parcelado.',del:d?()=>del('debt',x.id):null})}
+  {id:'parcela',label:'Valor da parcela (R$)',type:'number',value:x.parcela||'',attrs:'step="0.01" min="0" inputmode="decimal"'},
+  {id:'nTot',label:'Total de parcelas',type:'number',value:x.nTot||'',attrs:'min="1" max="420" step="1" inputmode="numeric" placeholder="ex.: 24"'},
+  {id:'nPg',label:'Parcelas já pagas',type:'number',value:inf?inf.pagas:(x.nPg||''),attrs:'min="0" max="419" step="1" inputmode="numeric" placeholder="0"'},
+  {id:'dia',label:'Dia do vencimento',type:'number',value:x.dia||'',attrs:'min="1" max="31" step="1" inputmode="numeric"'},
+  {id:'pay',label:'Pago com',type:'select',value:lf&&lf.acc?'a:'+lf.acc:'',options:()=>[['','Não informar']].concat(S.acc.map(a=>['a:'+a.id,a.nome]))},
+  {id:'link',label:'Lançar a parcela todo mês em Contas a pagar, com lembrete, até a última',type:'check',value:d?!!lf:true}],
+  o=>{const id=x.id||uid(),nT=Math.round(+o.nTot)||'',nP=Math.max(0,Math.round(+o.nPg||0)),dia=Math.round(+o.dia)||'';
+    if(nT&&nP>=nT)return err('As parcelas já pagas precisam ser menos que o total.');
+    if(o.link&&!(+o.parcela>0&&dia>=1&&dia<=31))return err('Para lançar todo mês, informe o valor da parcela e o dia do vencimento.');
+    const deb={...x,id,nome:o.nome.trim(),tipo:o.tipo,saldo:money(o.saldo),juros:num(o.juros),parcela:+o.parcela||0,nTot:nT,nPg:nP,dia};put('debt',deb);
+    const old=S.fix.find(f=>f.id==='dbt'+id);
+    if(o.link){const f={...(old||{}),id:'dbt'+id,t:'out',desc:deb.nome,v:money(o.parcela),cat:'Dívidas/Parcelas',day:dia,kind:'fixa'};delete f.acc;delete f.until;
+      if(o.pay.startsWith('a:'))f.acc=o.pay.slice(2);if(nT)f.n=nT;else delete f.n;
+      const pagasAntes=old?debtInfo(deb)?.pagas:null;
+      if(!old||pagasAntes!==nP){const sk=addK(nowK(),-nP);f.since=sk+'-'+pad(Math.min(dia,dimK(sk)));const ov={...((old||{}).ov||{})};Object.keys(ov).forEach(k=>{if(k<nowK())delete ov[k]});for(let i=0;i<nP;i++)ov[addK(sk,i)]={...(ov[addK(sk,i)]||{}),pago:true};f.ov=ov}
+      put('fix',f)}
+    else if(old)put('fix',{...old,until:addK(nowK(),-1)})},
+  {note:o=>{const nT=Math.round(+o.nTot),nP=Math.max(0,Math.round(+o.nPg||0));let t='Os juros estão no contrato, no app do banco ou na fatura. ';
+    if(nT>nP){t+=`Você está na parcela ${nP+1} de ${nT}. Última parcela em ${mLabel(addK(nowK(),nT-nP-1)).toLowerCase()}`+(+o.parcela?`; ainda faltam ${brl((nT-nP)*o.parcela)}.`:'.')}return t},
+   del:d?()=>{const f=debtFix(x);if(f)put('fix',{...f,until:addK(nowK(),-1)});del('debt',x.id)}:null,delLabel:'Excluir (mantém histórico)'})}
 
 /* ---------- telas ---------- */
 const rowTags=x=>[x.par?`<span class="tag">${x.par}</span>`:'',x.cardItem?`<span class="tag">${esc((card(x.card)||{}).nome||'cartão')}</span>`:'',x.fixo&&!x.par?`<span class="tag">${x.kind==='var'?'variável':'fixa'}</span>`:'',!x.pago&&x.t!=='tr'&&!x.cardItem?(x.col==='fix'&&x.d<today()&&!x.cardItem&&x.t==='out'?'<span class="tag red">atrasada</span>':'<span class="tag amb">pendente</span>'):''].join(' ');
@@ -690,7 +717,7 @@ function renderSaldos(){$('accTot').textContent=brl(saldoTotal());$('accTot').cl
 function renderDividas(){const D=S.debt.map(d=>({...d,j:+(d.juros||DT[d.tipo]?.[2]||0)})).sort((a,b)=>b.j-a.j);
   const tot=D.reduce((s,d)=>s+ +d.saldo,0),jm=D.reduce((s,d)=>s+d.saldo*d.j/100,0),pa=D.reduce((s,d)=>s+(+d.parcela||0),0);
   $('dbSum').innerHTML=D.length?`<div class="kpis"><div class="kpi"><span class="note">Total devido</span><b>${brl(tot)}</b></div><div class="kpi"><span class="note">Juros por mês</span><b class="neg">${brl(jm)}</b></div><div class="kpi"><span class="note">Parcelas por mês</span><b>${brl(pa)}</b></div></div>`:'';
-  $('dbList').innerHTML=D.length?D.map((d,i)=>`<div class="it click" data-o="debt|${esc(d.id)}" role="button" tabindex="0"><span class="tag">${i+1}º</span><span class="d">${esc(d.nome)}<small>${esc(DT[d.tipo]?.[1]||'')} · ${d.j.toLocaleString('pt-BR')}% a.m.${d.juros===''||d.juros==null?' (média)':''}${+d.parcela?' · parcela '+brl(+d.parcela):''}</small></span><span class="v">${brl(+d.saldo)}</span></div>`).join(''):'<p class="note">Nenhuma dívida cadastrada.</p>';
+  $('dbList').innerHTML=D.length?D.map((d,i)=>`<div class="it click" data-o="debt|${esc(d.id)}" role="button" tabindex="0"><span class="tag">${i+1}º</span><span class="d">${esc(d.nome)}<small>${esc(DT[d.tipo]?.[1]||'')} · ${d.j.toLocaleString('pt-BR')}% a.m.${d.juros===''||d.juros==null?' (média)':''}${+d.parcela?' · parcela '+brl(+d.parcela):''}${(()=>{const i=debtInfo(d);return i?` · ${i.pagas} de ${i.n} pagas · termina em ${mLabel(i.fim).toLowerCase()}`:d.nTot?` · ${d.nTot} parcelas`:''})()}</small></span><span class="v">${brl(+d.saldo)}</span></div>`).join(''):'<p class="note">Nenhuma dívida cadastrada.</p>';
   debtSim()}
 function months(P,i,M){if(M<=P*i)return Infinity;return i?Math.ceil(-Math.log(1-P*i/M)/Math.log(1+i)):Math.ceil(P/M)}
 function debtSim(){const P=+$('dP').value||0,i=(+$('dI').value||0)/100,M=+$('dM').value||0,X=+$('dX').value||0;
