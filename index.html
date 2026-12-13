@@ -69,6 +69,7 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}label inp
 :focus-visible{outline:3px solid #33b877;outline-offset:2px}
 .it{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 6px;border-radius:10px}
 .it.click,.go{cursor:pointer}a.kpi{text-decoration:none;display:block}a.kpi:hover,.row.go:hover{opacity:.85}.it.click:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.cbtn{min-width:40px;padding:6px 4px;opacity:.55;flex:none}.cbtn.on{opacity:1;border-color:var(--ok,#2e7d32)}
 .it .d{flex:1}.it .d small{display:block;color:var(--mut);font-size:13px}
 .v{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
 .in{color:var(--grn)}.neg{color:var(--red)}
@@ -244,6 +245,7 @@ ol.steps{padding-left:20px;margin:0}ol.steps li{margin-bottom:8px}
    <li><b>Toda semana:</b> leia a Análise e dicas no Início e faça um backup aqui embaixo.</li>
   </ol>
   <p class="note">Para corrigir qualquer coisa, toque nela: abre para editar ou excluir.</p></div>
+ <div class="card"><h3>Comprovantes</h3><p class="note">Ficam guardados só neste aparelho. Baixe uma cópia de vez em quando: o backup em texto não leva os comprovantes.</p><div class="row"><button class="btn g s" id="compZip">Baixar todos os comprovantes</button><span class="note" id="compMsg"></span></div></div>
  <div class="card"><h3>Seus dados</h3><p class="note">Ficam salvos só neste aparelho. Copie um backup de vez em quando e guarde (WhatsApp, e-mail). Para trazer os dados da versão do Claude, copie o backup lá e restaure aqui.</p>
   <div class="row"><button class="btn g s" id="bkC">Copiar backup</button><button class="btn g s" id="bkR">Restaurar backup</button><button class="btn g s" id="demo">Carregar exemplo</button></div>
   <textarea id="bkT" hidden rows="5" style="margin-top:10px;font:13px monospace;padding:8px;min-height:120px"></textarea>
@@ -257,7 +259,7 @@ ol.steps{padding-left:20px;margin:0}ol.steps li{margin-bottom:8px}
 
 <div class="ov" id="modal" hidden><form class="sheet" id="mForm" novalidate>
  <div class="row" style="margin-bottom:12px"><h2 class="sp" id="mTit" style="font-size:22px"></h2><button type="button" class="ib" id="mX" aria-label="Fechar">×</button></div>
- <div id="mBody"></div>
+ <div id="mBody"></div><input type="file" id="compIn" accept="image/*,application/pdf" hidden>
  <p class="note" id="mNote"></p>
  <p id="mErr" style="color:var(--red);font-size:14px;margin:0 0 8px"></p>
  <div class="row"><button type="button" class="btn g r" id="mDel" hidden>Excluir</button><span id="mAlt" class="row"></span><span class="sp"></span><button class="btn" id="mOk">Salvar</button></div>
@@ -701,14 +703,59 @@ function renderLanc(){const q=$('lq').value.trim().toLowerCase(),k=cur;
   const gi=sum(it.filter(x=>x.t==='in')),go=sum(it.filter(x=>x.t==='out'));
   $('ltot').innerHTML=`<span>${it.length} lançamento${it.length===1?'':'s'}</span><span class="sp"></span><span class="in">+ ${brl(gi)}</span><span>− ${brl(go)}</span><b class="${gi-go<0?'neg':''}">= ${brl(gi-go)}</b>`;
   $('llist').innerHTML=ds.length?ds.map(d=>`<div class="day"><div class="dt">${d.slice(8)}<small>${sem[new Date(d+'T12:00').getDay()]}${d===today()?' · hoje':''}</small></div><div>${g[d].map(itemRow).join('')}</div></div>`).join(''):`<div class="empty">${q||LF!=='todos'?'Nada encontrado com esse filtro.':'Nenhum lançamento em '+mLabel(k)+'. Toque em + Lançar.'}</div>`}
+
+/* ---------- comprovantes: arquivo fica neste aparelho (IndexedDB); a conta guarda só o nome ---------- */
+let CDB=null;
+function cdb(){return CDB||(CDB=new Promise((ok,no)=>{try{const q=indexedDB.open('fin-comp',1);q.onupgradeneeded=()=>q.result.createObjectStore('c');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}}))}
+async function cOp(m,fn){const db=await cdb();return new Promise((ok,no)=>{const t=db.transaction('c',m),q=fn(t.objectStore('c'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})}
+const cGet=k=>cOp('readonly',s=>s.get(k)),cPut=(k,v)=>cOp('readwrite',s=>s.put(v,k)),cDel=k=>cOp('readwrite',s=>s.delete(k)),cAll=()=>cOp('readonly',s=>s.getAll());
+function compRef(key){const [col,id,mk]=key.split('|');return {col,id,mk,o:col==='fix'?S.fix.find(x=>x.id===id):card(id)}}
+function compMeta(key){const {col,mk,o}=compRef(key);if(!o)return null;return col==='fix'?((o.ov||{})[mk]||{}).comp:(o.comp||{})[mk]}
+function compBtn(key){const m=compMeta(key);return `<button type="button" class="btn g s cbtn${m?' on':''}" data-comp="${esc(key)}" title="${m?'Ver comprovante':'Anexar comprovante'}" aria-label="${m?'Ver comprovante':'Anexar comprovante'}">📎${m?'':'+'}</button>`}
+function compSet(key,meta){const {col,mk,o}=compRef(key);if(!o)return;
+  if(col==='fix'){const ov={...(o.ov||{})},x={...(ov[mk]||{})};if(meta){x.comp=meta;x.pago=true}else delete x.comp;ov[mk]=x;put('fix',{...o,ov})}
+  else{const cm={...(o.comp||{})},pg={...(o.pagas||{})};if(meta){cm[mk]=meta;pg[mk]=true}else delete cm[mk];put('card',{...o,comp:cm,pagas:pg})}}
+function compNome(key){const {col,mk,o}=compRef(key);return mk+' - '+(col==='fix'?o.desc:'Fatura '+o.nome)}
+function pickComp(key){const i=$('compIn');i.value='';i.dataset.key=key;i.click()}
+function shrink(file){return new Promise(ok=>{const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b&&b.size<file.size?b:file),'image/jpeg',.72)};
+  im.onerror=()=>{URL.revokeObjectURL(u);ok(file)};im.src=u})}
+$('compIn').addEventListener('change',async e=>{const f=e.target.files[0],key=e.target.dataset.key;if(!f||!key||!compRef(key).o)return;
+  try{const img=/^image\//.test(f.type),b=img?await shrink(f):f;if(b.size>8e6){toast('Arquivo muito grande (máx. 8 MB).');return}
+    const ext=img?(b.type==='image/jpeg'?'jpg':(f.name.split('.').pop()||'img')):(f.type==='application/pdf'?'pdf':(f.name.split('.').pop()||'arq'));
+    await cPut(key,{blob:b,type:b.type||f.type,ext,nome:compNome(key),em:new Date().toISOString()});
+    compSet(key,{ext,kb:Math.round(b.size/1024),em:today()});try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
+    closeModal();toast('Comprovante anexado e conta marcada como paga.')}
+  catch(err){toast('Não foi possível guardar o comprovante neste navegador.')}});
+async function viewComp(key){let r=null;try{r=await cGet(key)}catch(e){}const nome=compNome(key);
+  if(!r){modal('Comprovante',[],()=>{},{okLabel:'Fechar',html:`<p style="margin-top:0">${esc(nome)}</p><p class="note">O comprovante foi anexado em outro aparelho (ou os dados deste navegador foram apagados) e não está aqui.</p><button type="button" class="btn g" data-comp="${esc(key)}" data-cnew="">Anexar aqui</button>`,del:()=>{compSet(key,null)},delLabel:'Remover anexo'});return}
+  const u=URL.createObjectURL(r.blob),img=/^image\//.test(r.type);
+  modal('Comprovante',[],()=>{},{okLabel:'Fechar',html:`<p style="margin-top:0">${esc(nome)}</p>${img?`<img src="${u}" alt="Comprovante" style="max-width:100%;max-height:60vh;display:block;margin:0 auto 12px;border-radius:8px">`:`<p class="note">Arquivo ${esc(r.ext.toUpperCase())} · ${Math.round(r.blob.size/1024)} KB</p>`}
+   <div class="row"><a class="btn g" href="${u}" target="_blank" rel="noopener" download="${esc(nome)}.${esc(r.ext)}">${img?'Baixar':'Abrir / baixar'}</a><button type="button" class="btn g" data-comp="${esc(key)}" data-cnew="">Trocar</button></div>`,
+   del:()=>{cDel(key).catch(()=>{});compSet(key,null)},delLabel:'Excluir comprovante'})}
+/* zip simples (sem compressão), para baixar todos de uma vez */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+async function makeZip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;const d=new Date(),dt=((d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate()),tm=(d.getHours()<<11|d.getMinutes()<<5);
+  for(const f of files){const data=new Uint8Array(await f.blob.arrayBuffer()),nm=enc.encode(f.name),crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));[[0,0x04034b50,4],[4,20,2],[6,0x800,2],[8,0,2],[10,tm,2],[12,dt,2],[14,crc,4],[18,data.length,4],[22,data.length,4],[26,nm.length,2],[28,0,2]].forEach(([o,v,s])=>s===4?h.setUint32(o,v,true):h.setUint16(o,v,true));
+    const c=new DataView(new ArrayBuffer(46));[[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x800,2],[10,0,2],[12,tm,2],[14,dt,2],[16,crc,4],[20,data.length,4],[24,data.length,4],[28,nm.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,off,4]].forEach(([o,v,s])=>s===4?c.setUint32(o,v,true):c.setUint16(o,v,true));
+    parts.push(h,nm,data);cen.push(c,nm);off+=30+nm.length+data.length}
+  const cs=cen.reduce((s,x)=>s+x.byteLength,0),e=new DataView(new ArrayBuffer(22));[[0,0x06054b50,4],[8,files.length,2],[10,files.length,2],[12,cs,4],[16,off,4]].forEach(([o,v,s])=>s===4?e.setUint32(o,v,true):e.setUint16(o,v,true));
+  return new Blob([...parts,...cen,e],{type:'application/zip'})}
+$('compZip').onclick=async()=>{const m=$('compMsg');m.textContent='Preparando…';try{const all=await cAll();if(!all.length){m.textContent='Nenhum comprovante neste aparelho.';return}
+  const seen={},files=all.map(r=>{let n=(r.nome||'comprovante').replace(/[\\/:*?"<>|]/g,'-');const b=n;let i=1;while(seen[n])n=b+' ('+(++i)+')';seen[n]=1;return {name:n+'.'+(r.ext||'bin'),blob:r.blob}});
+  const z=await makeZip(files),a=document.createElement('a');a.href=URL.createObjectURL(z);a.download='comprovantes-'+today()+'.zip';document.body.appendChild(a);a.click();a.remove();
+  m.textContent=all.length+' comprovante'+(all.length>1?'s':'')+' · '+(z.size/1048576).toFixed(1)+' MB'}catch(e){m.textContent='Não foi possível gerar o arquivo neste navegador.'}};
 function renderContas(){const k=cur,t=today(),it=MI(k);
   const fx=it.filter(x=>x.col==='fix'&&!x.cardItem),fut=it.filter(x=>x.col==='tx'&&!x.cardItem&&x.d>t),fat=faturas(k);
   const pOut=fx.filter(x=>x.t==='out'&&!x.pago),pIn=fx.filter(x=>x.t==='in'&&!x.pago).concat(fut.filter(x=>x.t==='in')),done=fx.filter(x=>x.pago);
   const fatP=fat.filter(f=>!f.pago),fatD=fat.filter(f=>f.pago),od=k===nowK()?overdue(true):[];
   const totPagar=sum(pOut)+sum(fut.filter(x=>x.t==='out'))+fatP.reduce((s,f)=>s+f.total,0);
   $('ctop').innerHTML=[['A pagar',totPagar,''],['A receber',sum(pIn),'in'],['Já pago',sum(done.filter(x=>x.t==='out'))+fatD.reduce((s,f)=>s+f.total,0),''],od.length?['Atrasadas de meses anteriores',sum(od),'neg']:null].filter(Boolean).map(([l,v,c])=>`<div class="kpi" style="background:var(--card)"><span class="note">${l}</span><b class="${c}">${brl(v)}</b></div>`).join('');
-  const fixRow=x=>`<div class="it"><input type="checkbox" class="chk" data-pg="${esc(x.id)}|${x.mk}" ${x.pago?'checked':''} aria-label="${x.t==='in'?'Recebido':'Pago'}"><span class="d click" ${openAttr(x)} role="button" tabindex="0" style="cursor:pointer">${esc(x.desc)}<small>dia ${x.d.slice(8)} · ${esc(x.cat)}${x.par?' · parcela '+x.par:''}${x.est?' · valor estimado':''} ${!x.pago&&x.d<t&&x.t==='out'?'<span class="tag red">atrasada</span>':''}</small></span><input type="number" step="0.01" min="0" inputmode="decimal" data-mv="${esc(x.id)}|${x.mk}" value="${(+x.v).toFixed(2)}" aria-label="Valor deste mês" style="width:112px;text-align:right"></div>`;
-  const fatRow=f=>`<div class="it"><input type="checkbox" class="chk" data-pgc="${esc(f.c.id)}|${f.k}" ${f.pago?'checked':''} aria-label="Fatura paga"><a class="d" href="#cartoes" style="text-decoration:none">Fatura ${esc(f.c.nome)}<small>vence ${dBR(f.due)} · ${f.items.length} ${f.items.length===1?'item':'itens'} ${!f.pago&&f.due<t?'<span class="tag red">atrasada</span>':''}</small></a><span class="v">${brl(f.total)}</span></div>`;
+  const fixRow=x=>`<div class="it"><input type="checkbox" class="chk" data-pg="${esc(x.id)}|${x.mk}" ${x.pago?'checked':''} aria-label="${x.t==='in'?'Recebido':'Pago'}">${compBtn('fix|'+x.id+'|'+x.mk)}<span class="d click" ${openAttr(x)} role="button" tabindex="0" style="cursor:pointer">${esc(x.desc)}<small>dia ${x.d.slice(8)} · ${esc(x.cat)}${x.par?' · parcela '+x.par:''}${x.est?' · valor estimado':''} ${!x.pago&&x.d<t&&x.t==='out'?'<span class="tag red">atrasada</span>':''}</small></span><input type="number" step="0.01" min="0" inputmode="decimal" data-mv="${esc(x.id)}|${x.mk}" value="${(+x.v).toFixed(2)}" aria-label="Valor deste mês" style="width:92px;text-align:right;flex:none"></div>`;
+  const fatRow=f=>`<div class="it"><input type="checkbox" class="chk" data-pgc="${esc(f.c.id)}|${f.k}" ${f.pago?'checked':''} aria-label="Fatura paga">${compBtn('card|'+f.c.id+'|'+f.k)}<a class="d" href="#cartoes" style="text-decoration:none">Fatura ${esc(f.c.nome)}<small>vence ${dBR(f.due)} · ${f.items.length} ${f.items.length===1?'item':'itens'} ${!f.pago&&f.due<t?'<span class="tag red">atrasada</span>':''}</small></a><span class="v">${brl(f.total)}</span></div>`;
   const box=(tit,html,tot)=>`<div class="card"><div class="row"><h3 class="sp" style="margin:0">${tit}</h3>${tot!=null?`<span class="v">${brl(tot)}</span>`:''}</div>${html||'<p class="note">Nada aqui.</p>'}</div>`;
   $('clist').innerHTML=(od.length?box('Atrasadas de meses anteriores',od.map(x=>x.fat?fatRow(x.fat):fixRow(x)).join(''),sum(od)):'')+
    box('A pagar',pOut.map(fixRow).join('')+fatP.map(fatRow).join('')+fut.filter(x=>x.t==='out').map(itemRow).join(''),totPagar)+
@@ -721,7 +768,7 @@ function renderCartoes(){const k=cur,nk=nowK();
     return `<div class="card"><div class="row"><div class="sp"><h3 style="margin:0">${esc(c.nome)}</h3><span class="note">fecha dia ${c.fecha} · vence dia ${c.vence}${c.acc?' · paga com '+esc((acc(c.acc)||{}).nome||''):''}</span></div><button class="btn g s" data-o="card|${esc(c.id)}">Editar</button></div>
      <div class="kpis" style="margin:12px 0"><div class="kpi"><span class="note">Fatura de ${MESES[+k.slice(5,7)-1].toLowerCase()} · vence ${dBR(f.due)}</span><b>${brl(f.total)}</b></div><div class="kpi"><span class="note">${lim?'Limite disponível':'Limite usado'}</span><b class="${lim&&lim-used<0?'neg':''}">${brl(lim?lim-used:used)}</b></div></div>
      ${lim?`<div class="bar2"><i class="${used>lim*.8?'over':''}" style="width:${Math.min(100,used/lim*100)}%"></i></div>`:''}
-     <label class="ck" style="margin-bottom:8px"><input type="checkbox" class="chk" data-pgc="${esc(c.id)}|${k}" ${f.pago?'checked':''}> Fatura paga${c.acc?'':' <span class="note">(escolha a conta que paga em Editar para descontar do saldo)</span>'}</label>
+     <div class="row" style="margin-bottom:8px;flex-wrap:nowrap"><label class="ck sp" style="margin:0"><input type="checkbox" class="chk" data-pgc="${esc(c.id)}|${k}" ${f.pago?'checked':''}> Fatura paga${c.acc?'':' <span class="note">(escolha a conta que paga em Editar para descontar do saldo)</span>'}</label>${compBtn('card|'+c.id+'|'+k)}</div>
      ${f.items.length?f.items.map(itemRow).join(''):'<p class="note">Nenhuma compra nesta fatura.</p>'}
      <p class="note">Próximas faturas: ${nx.map(([kk,v])=>MESES[+kk.slice(5,7)-1].slice(0,3).toLowerCase()+' '+brl(v)).join(' · ')}</p>
      <button class="btn s" data-new="buy" data-card="${esc(c.id)}">+ Compra neste cartão</button></div>`}).join(''):'<div class="card empty">Nenhum cartão cadastrado. Toque em + Cartão.</div>'}
@@ -783,6 +830,7 @@ document.addEventListener('click',e=>{
   const o=e.target.closest('[data-o]');if(o&&!e.target.closest('input')){const [col,id]=o.dataset.o.split('|');openRef(col,id);return}
   const n=e.target.closest('[data-new]');if(n){const k=n.dataset.new,d=n.dataset.d;
     if(k==='tx')openTx(null,{d});else if(k==='tr')openTx(null,{t:'tr'});else if(k==='buy')openTx(null,{pay:'c:'+n.dataset.card});else if(k==='acc')openAcc();else if(k==='card')openCard();else if(k==='ev')openEv(null,{d});else if(k==='veh')openVeh();else if(k==='fuel')openFuel();else if(k==='debt')openDebt();return}
+  const cp=e.target.closest('[data-comp]');if(cp){const k=cp.dataset.comp;if(cp.dataset.cnew!=null||!compMeta(k))pickComp(k);else viewComp(k);return}
   const io=e.target.closest('[data-icsone]');if(io){saveFile('lembrete.ics',buildIcs(io.dataset.icsone)).then(ok=>{$('mErr').textContent=ok?'':'Não foi possível baixar aqui. Use o Google Agenda.';if(ok)toast('Abra o arquivo baixado e toque em Adicionar.')});return}
   const dd=e.target.closest('[data-day]');if(dd){SEL=dd.dataset.day;renderAgenda();return}
   const lf=e.target.closest('[data-lf]');if(lf){LF=lf.dataset.lf;document.querySelectorAll('[data-lf]').forEach(b=>b.classList.toggle('on',b===lf));renderLanc()}});
