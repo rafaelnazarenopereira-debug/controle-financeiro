@@ -263,7 +263,7 @@ ol.steps{padding-left:20px;margin:0}ol.steps li{margin-bottom:8px}
    <li><b>Toda semana:</b> leia a Análise e dicas no Início e faça um backup aqui embaixo.</li>
   </ol>
   <p class="note">Para corrigir qualquer coisa, toque nela: abre para editar ou excluir.</p></div>
- <div class="card"><h3>Comprovantes</h3><p class="note">Ficam guardados só neste aparelho. Baixe uma cópia de vez em quando: o backup em texto não leva os comprovantes.</p><div class="row"><button class="btn g s" id="compZip">Baixar todos os comprovantes</button><span class="note" id="compMsg"></span></div></div>
+ <div class="card"><h3>Comprovantes</h3><p class="note">Ficam guardados só neste aparelho. Baixe uma cópia de vez em quando: o backup em texto não leva os comprovantes.</p><div id="compArq"></div><div class="row"><button class="btn g s" id="compZip">Baixar todos os comprovantes</button><span class="note" id="compMsg"></span></div></div>
  <div class="card"><h3>Seus dados</h3><p class="note">Ficam salvos só neste aparelho. Copie um backup de vez em quando e guarde (WhatsApp, e-mail). Para trazer os dados da versão do Claude, copie o backup lá e restaure aqui.</p>
   <div class="row"><button class="btn g s" id="bkC">Copiar backup</button><button class="btn g s" id="bkR">Restaurar backup</button><button class="btn g s" id="demo">Carregar exemplo</button></div>
   <textarea id="bkT" hidden rows="5" style="margin-top:10px;font:13px monospace;padding:8px;min-height:120px"></textarea>
@@ -686,7 +686,7 @@ function openDebt(d){const x=d||{},lf=d?debtFix(d):null,inf=d?debtInfo(d):null;m
     if(o.link){const f={...(old||{}),id:'dbt'+id,t:'out',desc:deb.nome,v:money(o.parcela),cat:o.tipo==='veic'?VCAT:'Dívidas/Parcelas',day:dia,kind:'fixa'};delete f.acc;delete f.until;delete f.veh;delete f.vt;if(o.tipo==='veic'){f.vt='parcela';if(o.veh)f.veh=o.veh}
       delete f.card;delete f.forma;Object.assign(f,formaPay(o));if(f.card){delete f.card}if(nT)f.n=nT;else delete f.n;
       const pagasAntes=old?debtInfo(deb)?.pagas:null;
-      if(!old||pagasAntes!==nP){const sk=addK(nowK(),-nP);f.since=sk+'-'+pad(Math.min(dia,dimK(sk)));const ov={...((old||{}).ov||{})};Object.keys(ov).forEach(k=>{if(k<nowK())delete ov[k]});for(let i=0;i<nP;i++)ov[addK(sk,i)]={...(ov[addK(sk,i)]||{}),pago:true};f.ov=ov}
+      if(!old||pagasAntes!==nP){const sk=addK(nowK(),-nP);f.since=sk+'-'+pad(Math.min(dia,dimK(sk)));const ov={...((old||{}).ov||{})};Object.keys(ov).forEach(k=>{if(k<nowK()){const z={...ov[k]};delete z.pago;if(Object.keys(z).length)ov[k]=z;else delete ov[k]}});for(let i=0;i<nP;i++)ov[addK(sk,i)]={...(ov[addK(sk,i)]||{}),pago:true};f.ov=ov}
       put('fix',f);if(!old)setTimeout(()=>askRem(f),0)}
     else if(old)put('fix',{...old,until:addK(nowK(),-1)})},
   {note:o=>{const nT=Math.round(+o.nTot),nP=Math.max(0,Math.round(+o.nPg||0));let t='Os juros estão no contrato, no app do banco ou na fatura. ';
@@ -738,15 +738,21 @@ function renderLanc(){const q=$('lq').value.trim().toLowerCase(),k=cur;
 let CDB=null;
 function cdb(){return CDB||(CDB=new Promise((ok,no)=>{try{const q=indexedDB.open('fin-comp',1);q.onupgradeneeded=()=>q.result.createObjectStore('c');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}}))}
 async function cOp(m,fn){const db=await cdb();return new Promise((ok,no)=>{const t=db.transaction('c',m),q=fn(t.objectStore('c'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})}
+const cKeys=()=>cOp('readonly',s=>s.getAllKeys());
 const cGet=k=>cOp('readonly',s=>s.get(k)),cPut=(k,v)=>cOp('readwrite',s=>s.put(v,k)),cDel=k=>cOp('readwrite',s=>s.delete(k)),cAll=()=>cOp('readonly',s=>s.getAll());
 function compRef(key){const [col,id,mk]=key.split('|');return {col,id,mk,o:col==='fix'?S.fix.find(x=>x.id===id):col==='tx'?S.tx.find(x=>x.id===id):card(id)}}
 function compMeta(key){const {col,mk,o}=compRef(key);if(!o)return null;return col==='fix'?((o.ov||{})[mk]||{}).comp:col==='tx'?o.comp:(o.comp||{})[mk]}
 function compBtn(key){const m=compMeta(key);return `<button type="button" class="btn g s cbtn${m?' on':''}" data-comp="${esc(key)}" title="${m?'Ver comprovante':'Anexar comprovante'}" aria-label="${m?'Ver comprovante':'Anexar comprovante'}">📎${m?'':'+'}</button>`}
-function compSet(key,meta){const {col,mk,o}=compRef(key);if(!o)return;
+function compSet(key,meta,noPay){const {col,mk,o}=compRef(key);if(!o)return;
   if(col==='tx'){const t={...o};if(meta)t.comp=meta;else delete t.comp;put('tx',t)}
-  else if(col==='fix'){const ov={...(o.ov||{})},x={...(ov[mk]||{})};if(meta){x.comp=meta;x.pago=true}else delete x.comp;ov[mk]=x;put('fix',{...o,ov})}
-  else{const cm={...(o.comp||{})},pg={...(o.pagas||{})};if(meta){cm[mk]=meta;pg[mk]=true}else delete cm[mk];put('card',{...o,comp:cm,pagas:pg})}}
+  else if(col==='fix'){const ov={...(o.ov||{})},x={...(ov[mk]||{})};if(meta){x.comp=meta;if(!noPay)x.pago=true}else delete x.comp;ov[mk]=x;put('fix',{...o,ov})}
+  else{const cm={...(o.comp||{})},pg={...(o.pagas||{})};if(meta){cm[mk]=meta;if(!noPay)pg[mk]=true}else delete cm[mk];put('card',{...o,comp:cm,pagas:pg})}}
 function compNome(key){const {col,mk,o}=compRef(key);return col==='tx'?o.d+' - '+o.desc:mk+' - '+(col==='fix'?o.desc:'Fatura '+o.nome)}
+let RECON=0;
+async function reconComp(){try{const ks=await cKeys(),rs=await cAll();ks.forEach((k,i)=>{if(compRef(k).o&&!compMeta(k)){const b=rs[i];compSet(k,{ext:b.ext,kb:Math.round(b.blob.size/1024),em:(b.em||'').slice(0,10)},true)}});listComp(ks,rs)}catch(e){}}
+async function listComp(ks,rs){const el=$('compArq');if(!el)return;try{if(!ks){ks=await cKeys();rs=await cAll()}}catch(e){el.innerHTML='<p class="note">Este navegador não permite guardar comprovantes.</p>';return}
+  const a=ks.map((k,i)=>[k,rs[i]]).sort((x,y)=>String(y[1].em).localeCompare(String(x[1].em)));
+  el.innerHTML=a.length?`<p class="note">${a.length} guardado${a.length>1?'s':''} neste aparelho:</p>`+a.slice(0,60).map(([k,b])=>`<div class="it click" data-comp="${esc(k)}" role="button" tabindex="0"><span class="d">${esc(b.nome||'Comprovante')}<small>anexado em ${esc(dBR((b.em||'').slice(0,10)))}${compRef(k).o?'':' · o lançamento foi apagado'}</small></span><span class="note">📎</span></div>`).join(''):'<p class="note">Nenhum comprovante guardado neste aparelho.</p>'}
 function pickComp(key){const i=$('compIn');i.value='';i.dataset.key=key;i.click()}
 function shrink(file){return new Promise(ok=>{const u=URL.createObjectURL(file),im=new Image();
   im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
@@ -757,14 +763,14 @@ $('compIn').addEventListener('change',async e=>{const f=e.target.files[0],key=e.
     const ext=img?(b.type==='image/jpeg'?'jpg':(f.name.split('.').pop()||'img')):(f.type==='application/pdf'?'pdf':(f.name.split('.').pop()||'arq'));
     await cPut(key,{blob:b,type:b.type||f.type,ext,nome:compNome(key),em:new Date().toISOString()});
     compSet(key,{ext,kb:Math.round(b.size/1024),em:today()});try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
-    closeModal();toast(key.startsWith('tx|')?'Nota / comprovante anexado.':'Comprovante anexado e conta marcada como paga.')}
+    closeModal();listComp();toast(key.startsWith('tx|')?'Nota / comprovante anexado.':'Comprovante anexado e conta marcada como paga.')}
   catch(err){toast('Não foi possível guardar o comprovante neste navegador.')}});
-async function viewComp(key){let r=null;try{r=await cGet(key)}catch(e){}const nome=compNome(key);
+async function viewComp(key){let r=null;try{r=await cGet(key)}catch(e){}const nome=compRef(key).o?compNome(key):(r&&r.nome)||'Comprovante';
   if(!r){modal('Comprovante',[],()=>{},{okLabel:'Fechar',html:`<p style="margin-top:0">${esc(nome)}</p><p class="note">O comprovante foi anexado em outro aparelho (ou os dados deste navegador foram apagados) e não está aqui.</p><button type="button" class="btn g" data-comp="${esc(key)}" data-cnew="">Anexar aqui</button>`,del:()=>{compSet(key,null)},delLabel:'Remover anexo'});return}
   const u=URL.createObjectURL(r.blob),img=/^image\//.test(r.type);
   modal('Comprovante',[],()=>{},{okLabel:'Fechar',html:`<p style="margin-top:0">${esc(nome)}</p>${img?`<img src="${u}" alt="Comprovante" style="max-width:100%;max-height:60vh;display:block;margin:0 auto 12px;border-radius:8px">`:`<p class="note">Arquivo ${esc(r.ext.toUpperCase())} · ${Math.round(r.blob.size/1024)} KB</p>`}
    <div class="row"><a class="btn g" href="${u}" target="_blank" rel="noopener" download="${esc(nome)}.${esc(r.ext)}">${img?'Baixar':'Abrir / baixar'}</a><button type="button" class="btn g" data-comp="${esc(key)}" data-cnew="">Trocar</button></div>`,
-   del:()=>{cDel(key).catch(()=>{});compSet(key,null)},delLabel:'Excluir comprovante'})}
+   del:()=>{cDel(key).then(()=>listComp()).catch(()=>{});compSet(key,null)},delLabel:'Excluir comprovante'})}
 /* zip simples (sem compressão), para baixar todos de uma vez */
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
@@ -891,7 +897,7 @@ function renderPerfil(){const P=perfil(),f=$('fPf');if(f.contains(document.activ
   $('pfUf').value=P.uf||'';$('pfCid').value=P.cidade||'';$('pfPes').value=P.pessoas||'';$('pfLim').value=P.limite||'';$('pfRes').value=P.reserva||'';$('pfGas').value=P.gas||'';$('pfEta').value=P.eta||''}
 function render(){if(!mode)return;memo={};$('mesLbl').textContent=innerWidth<600?MESES[+cur.slice(5,7)-1].slice(0,3)+' '+cur.slice(0,4):mLabel(cur);const c=calc(cur);
   const run=f=>{try{f()}catch(e){console.error(e)}};
-  run(()=>renderInicio(c));run(renderLanc);run(renderContas);run(renderCartoes);run(renderSaldos);run(renderDividas);run(renderAgenda);run(renderComp);run(renderVeh);run(renderRel);run(()=>renderMetas(c));run(renderPerfil);run(renderLemb);run(notifyToday);run(syncRem)}
+  run(()=>renderInicio(c));run(renderLanc);run(renderContas);run(renderCartoes);run(renderSaldos);run(renderDividas);run(renderAgenda);run(renderComp);run(renderVeh);run(renderRel);run(()=>renderMetas(c));run(renderPerfil);run(renderLemb);run(notifyToday);if(!RECON){RECON=1;reconComp()}else if(view==='config')listComp();run(syncRem)}
 
 /* ---------- eventos ---------- */
 function openRef(col,id){const f=S[col]&&S[col].find(x=>x.id===id);if(!f)return;
@@ -900,7 +906,7 @@ function toast(m){let t=$('toast');if(!t){t=document.createElement('div');t.id='
 document.addEventListener('click',e=>{
   if(!mode){if(e.target.closest('[data-o],[data-new],[data-go]'))toast('Carregando seus dados… tente de novo em instantes.');return}
   const go=e.target.closest('[data-go]');if(go&&!e.target.closest('[data-o]')){if(go.dataset.q!=null){$('lq').value=go.dataset.q;LF='todos';document.querySelectorAll('[data-lf]').forEach(b=>b.classList.toggle('on',b.dataset.lf==='todos'))}location.hash=go.dataset.go;if(go.dataset.go===view)renderLanc();return}
-  const cp=e.target.closest('[data-comp]');if(cp){const k=cp.dataset.comp;if(cp.dataset.cnew!=null||!compMeta(k))pickComp(k);else viewComp(k);return}
+  const cp=e.target.closest('[data-comp]');if(cp){const k=cp.dataset.comp;if(cp.dataset.cnew==null&&(compMeta(k)||cp.closest('#compArq')))viewComp(k);else pickComp(k);return}
   const o=e.target.closest('[data-o]');if(o&&!e.target.closest('input')){const [col,id]=o.dataset.o.split('|');openRef(col,id);return}
   const n=e.target.closest('[data-new]');if(n){const k=n.dataset.new,d=n.dataset.d;
     if(k==='tx')openTx(null,{d});else if(k==='tr')openTx(null,{t:'tr'});else if(k==='buy')openTx(null,{pay:'c:'+n.dataset.card});else if(k==='acc')openAcc();else if(k==='card')openCard();else if(k==='ev')openEv(null,{d});else if(k==='veh')openVeh();else if(k==='fuel')openFuel();else if(k==='debt')openDebt();return}
