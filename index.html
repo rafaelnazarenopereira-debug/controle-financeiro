@@ -138,9 +138,16 @@ ol.steps{padding-left:20px;margin:0}ol.steps li{margin-bottom:8px}
   </div>
   <div class="kpis" id="kpis"></div>
  </div></div>
+ <div class="band" style="padding-bottom:0"><div class="wrap"><div class="card">
+  <div class="row"><h2 class="sp" style="margin:0" id="ddTit">Dia a dia</h2><button class="btn g s" data-new="tx" type="button">+ Gasto</button><button class="btn g s" data-new="in" type="button">+ Ganho</button></div>
+  <p class="note" style="margin:4px 0 10px">Compras e ganhos avulsos (mercado, farmácia, padaria, gasolina…). Contas fixas e parceladas ficam no quadro de vencimentos.</p>
+  <div class="kpis" id="ddTot" style="margin-bottom:10px"></div>
+  <div class="seg" id="ddSeg"><button data-dd="todos" class="on">Todos</button><button data-dd="out">Gastos</button><button data-dd="in">Ganhos</button></div>
+  <div id="ddList"></div>
+ </div></div></div>
  <div class="band"><div class="wrap grid">
+  <div class="card"><h3>Contas fixas e parceladas: próximos vencimentos</h3><div id="prox"></div><p class="note" style="margin-top:8px"><a href="#contas">Ver todas as contas do mês, pagas e a pagar ›</a></p></div>
   <div class="card"><h3>Gastos por categoria</h3><div id="cats"></div></div>
-  <div class="card"><h3>Próximos vencimentos e compromissos</h3><div id="prox"></div></div>
  </div></div>
  <div class="band" style="padding-top:0"><div class="wrap"><div class="card">
   <div class="row"><h2>Análise e dicas</h2><span class="sp"></span><span class="note" id="anBase"></span></div>
@@ -158,7 +165,7 @@ ol.steps{padding-left:20px;margin:0}ol.steps li{margin-bottom:8px}
 <section id="v-lancamentos" class="band" hidden><div class="wrap">
  <div class="card">
   <div class="row" style="margin-bottom:10px"><input id="lq" type="search" placeholder="Buscar por descrição ou categoria" aria-label="Buscar" style="flex:1;min-width:200px"><button class="btn g" data-nota="1" type="button">📷 Ler nota</button><button class="btn" data-new="tx">+ Lançar</button></div>
-  <div class="seg" id="lf"><button data-lf="todos" class="on">Todos</button><button data-lf="out">Gastos</button><button data-lf="in">Ganhos</button><button data-lf="card">Cartão</button><button data-lf="fix">Fixas</button></div>
+  <div class="seg" id="lf"><button data-lf="dia" class="on">Dia a dia</button><button data-lf="fix">Fixas e parcelas</button><button data-lf="todos">Tudo</button><button data-lf="out">Gastos</button><button data-lf="in">Ganhos</button><button data-lf="card">Cartão</button></div>
   <div class="row note" id="ltot"></div>
   <div id="llist"></div>
  </div>
@@ -725,11 +732,20 @@ function renderInicio(c){const v=c.prev??c.res;
   const t=today(),nk=nowK(),n1=addK(nk,1);
   const P=[...MI(nk),...MI(n1)].filter(x=>x.t==='out'&&!x.cardItem&&!x.pago&&x.d>=t).concat([...faturas(nk),...faturas(n1)].filter(f=>!f.pago&&f.due>=t).map(f=>({desc:'Fatura '+f.c.nome,v:f.total,d:f.due,t:'out',fat:1})),evMonth(nk),evMonth(n1)).filter(x=>x.d>=t).sort((a,b)=>(a.d+(a.h||'')).localeCompare(b.d+(b.h||''))).slice(0,8);
   $('prox').innerHTML=P.length?P.map(x=>`<div class="it click" ${x.fat?'data-go="cartoes"':openAttr(x)} role="button" tabindex="0"><span class="tag">${dBR(x.d)}</span><span class="d">${esc(x.desc)}<small>${x.ev?'compromisso'+(x.h?' · '+esc(x.h):''):x.fat?'fatura de cartão':esc(x.cat)+(x.par?' · '+x.par:'')}</small></span>${x.ev?'':valHTML(x)}</div>`).join(''):'<div class="empty">Nada agendado daqui pra frente.</div>';
-  renderAnalise(c)}
-let LF='todos';
+  renderDD();renderAnalise(c)}
+let DD='todos';
+function ddItems(k){return S.tx.filter(x=>(x.t==='in'||x.t==='out')&&x.d.startsWith(k)).map(x=>({...x,col:'tx',src:x,pago:x.d<=today()}))}
+function renderDD(){const k=cur,all=ddItems(k),t=today(),y=(()=>{const d=new Date();d.setDate(d.getDate()-1);return ymd(d)})(),sem=['dom','seg','ter','qua','qui','sex','sáb'];
+  $('ddTit').textContent='Dia a dia · '+MESES[+k.slice(5,7)-1].toLowerCase();
+  const go=sum(all.filter(x=>x.t==='out')),gi=sum(all.filter(x=>x.t==='in')),gh=sum(all.filter(x=>x.t==='out'&&x.d===t));
+  $('ddTot').innerHTML=(k===nowK()?`<div class="kpi"><span class="note">Gasto hoje</span><b>${brl(gh)}</b></div>`:'')+`<div class="kpi"><span class="note">Gastos no mês</span><b>${brl(go)}</b></div><div class="kpi"><span class="note">Ganhos no mês</span><b class="in">${brl(gi)}</b></div>`;
+  const it=all.filter(x=>DD==='todos'||x.t===DD).sort((a,b)=>b.d.localeCompare(a.d)||String(b.id).localeCompare(String(a.id))),sh=it.slice(0,25),g={};sh.forEach(x=>(g[x.d]=g[x.d]||[]).push(x));
+  $('ddList').innerHTML=sh.length?Object.keys(g).sort().reverse().map(d=>{const dt=new Date(d+'T12:00'),tot=sum(g[d].filter(x=>x.t==='out'));return `<div class="row note" style="margin:10px 0 2px;font-weight:600"><span>${d===t?'Hoje':d===y?'Ontem':sem[dt.getDay()]+', '+dBR(d)}${d>t?' (agendado)':''}</span><span class="sp"></span>${tot?'<span>− '+brl(tot)+'</span>':''}</div>`+g[d].map(x=>itemRow({...x,par:x.card&&+x.n>1?x.n+'x no cartão':''})).join('')}).join('')+(it.length>sh.length?`<p class="note"><a href="#lancamentos" data-lfgo="dia">Ver todos os ${it.length} lançamentos ›</a></p>`:'')
+    :`<div class="empty">Nenhum ${DD==='in'?'ganho':DD==='out'?'gasto':'lançamento'} avulso em ${mLabel(k).toLowerCase()}. Use <b>📷 Ler nota</b> ou <b>+ Gasto</b>.</div>`}
+let LF='dia';
 function renderLanc(){const q=$('lq').value.trim().toLowerCase(),k=cur;
-  let it=MI(k).concat(S.tx.filter(x=>x.t==='tr'&&x.d.startsWith(k)).map(x=>({...x,col:'tx',src:x,pago:true})));
-  it=it.filter(x=>LF==='todos'||(LF==='out'&&x.t==='out')||(LF==='in'&&x.t==='in')||(LF==='card'&&x.cardItem)||(LF==='fix'&&x.fixo));
+  let it=(LF==='dia'?ddItems(k):MI(k)).concat(S.tx.filter(x=>x.t==='tr'&&x.d.startsWith(k)).map(x=>({...x,col:'tx',src:x,pago:true})));
+  it=it.filter(x=>LF==='todos'||(LF==='dia'&&!x.fixo&&x.t!=='tr'&&!x.cardItem)||(LF==='out'&&x.t==='out')||(LF==='in'&&x.t==='in')||(LF==='card'&&x.cardItem)||(LF==='fix'&&x.fixo));
   if(q)it=it.filter(x=>(x.desc+' '+(x.cat||'')).toLowerCase().includes(q));
   const g={};it.forEach(x=>(g[x.d]=g[x.d]||[]).push(x));const ds=Object.keys(g).sort().reverse(),sem=['dom','seg','ter','qua','qui','sex','sáb'];
   const gi=sum(it.filter(x=>x.t==='in')),go=sum(it.filter(x=>x.t==='out'));
@@ -946,10 +962,12 @@ document.addEventListener('click',e=>{
   const cp=e.target.closest('[data-comp]');if(cp){const k=cp.dataset.comp;if(cp.dataset.cnew==null&&(compMeta(k)||cp.closest('#compArq')))viewComp(k);else pickComp(k);return}
   const o=e.target.closest('[data-o]');if(o&&!e.target.closest('input')){const [col,id]=o.dataset.o.split('|');openRef(col,id);return}
   const n=e.target.closest('[data-new]');if(n){const k=n.dataset.new,d=n.dataset.d;
-    if(k==='tx')openTx(null,{d});else if(k==='tr')openTx(null,{t:'tr'});else if(k==='buy')openTx(null,{pay:'c:'+n.dataset.card});else if(k==='acc')openAcc();else if(k==='card')openCard();else if(k==='ev')openEv(null,{d});else if(k==='veh')openVeh();else if(k==='fuel')openFuel();else if(k==='debt')openDebt();return}
+    if(k==='tx')openTx(null,{d});else if(k==='in')openTx(null,{t:'in'});else if(k==='tr')openTx(null,{t:'tr'});else if(k==='buy')openTx(null,{pay:'c:'+n.dataset.card});else if(k==='acc')openAcc();else if(k==='card')openCard();else if(k==='ev')openEv(null,{d});else if(k==='veh')openVeh();else if(k==='fuel')openFuel();else if(k==='debt')openDebt();return}
   const rp=e.target.closest('[data-rp]');if(rp){rpPreset(rp.dataset.rp);renderRel();return}
   const vg=e.target.closest('[data-vg]');if(vg){VG=vg.dataset.vg;document.querySelectorAll('[data-vg]').forEach(b=>b.classList.toggle('on',b===vg));renderVeh();return}
   const rv=e.target.closest('[data-rpveh]');if(rv){$('rpCat').value='';$('rpTipo').value='out';rpPreset(VG==='m0'?'m0':'ano');if(VG==='12'){$('rpDe').value=addK(nowK(),-11)+'-01';document.querySelectorAll('[data-rp]').forEach(x=>x.classList.remove('on'))}$('rpVeh').innerHTML='<option value="'+esc(rv.dataset.rpveh)+'"></option>';$('rpVeh').value=rv.dataset.rpveh;setTimeout(renderRel);return}
+  const ddb=e.target.closest('[data-dd]');if(ddb){DD=ddb.dataset.dd;document.querySelectorAll('[data-dd]').forEach(b=>b.classList.toggle('on',b===ddb));renderDD();return}
+  const lg=e.target.closest('[data-lfgo]');if(lg){LF=lg.dataset.lfgo;$('lq').value='';document.querySelectorAll('[data-lf]').forEach(b=>b.classList.toggle('on',b.dataset.lf===LF))}
   const nt=e.target.closest('[data-nota]');if(nt){pickNota();return}
   const ns=e.target.closest('[data-notasrc]');if(ns){pickNotaSrc(ns.dataset.notasrc);return}
   const io=e.target.closest('[data-icsone]');if(io){saveFile('lembrete.ics',buildIcs(io.dataset.icsone)).then(ok=>{$('mErr').textContent=ok?'':'Não foi possível baixar aqui. Use o Google Agenda.';if(ok)toast('Abra o arquivo baixado e toque em Adicionar.')});return}
