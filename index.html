@@ -43,6 +43,7 @@ header{padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--line);
 .ib{width:44px;height:44px;border-radius:22px;border:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;font-size:22px}
 .ib:hover{background:var(--card)}
 @media(min-width:900px){aside{transform:none}.scrim{display:none!important}.main{margin-left:272px}#menuBtn{display:none}}
+.fabs{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:15;display:flex;gap:10px}.fabs .fab{position:static}.fab2{background:var(--bg)!important;color:var(--ink)!important;border:1px solid var(--line)!important;padding:0 16px!important}
 .fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:15;height:56px;padding:0 22px;border-radius:28px;background:var(--ink);color:var(--bg);font:600 16px Inter;border:0;box-shadow:0 6px 20px #0003;cursor:pointer}
 main{padding-bottom:100px}
 .hero{background:var(--field);color:var(--mintInk)}
@@ -78,7 +79,7 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}label inp
 .day{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .day .dt{font:700 26px "Space Grotesk";line-height:1}.day .dt small{display:block;font:500 12px Inter;color:var(--mut);margin-top:4px}
 .bar2{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:4px 0 12px}.bar2 i{display:block;height:100%;background:var(--ink)}.bar2 i.over{background:var(--red)}
-@media print{aside,header,.fab,.noprint,#toast,.scrim{display:none!important}.main{margin:0!important}main>section:not(#v-relatorios){display:none!important}body{background:#fff}.card{box-shadow:none;border:1px solid #ccc;break-inside:avoid}}
+@media print{aside,header,.fab,.fabs,.noprint,#toast,.scrim{display:none!important}.main{margin:0!important}main>section:not(#v-relatorios){display:none!important}body{background:#fff}.card{box-shadow:none;border:1px solid #ccc;break-inside:avoid}}
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}th{font-size:13px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 tr.click{cursor:pointer}
 .scroll{overflow-x:auto}
@@ -273,11 +274,11 @@ ol.steps{padding-left:20px;margin:0}ol.steps li{margin-bottom:8px}
 </main>
 </div>
 
-<button class="fab" data-new="tx" aria-label="Novo lançamento">+ Lançar</button>
+<div class="fabs"><button class="fab fab2" data-nota="1" type="button" aria-label="Ler nota fiscal pela foto">📷 Ler nota</button><button class="fab" data-new="tx" aria-label="Novo lançamento">+ Lançar</button></div>
 
 <div class="ov" id="modal" hidden><form class="sheet" id="mForm" novalidate>
  <div class="row" style="margin-bottom:12px"><h2 class="sp" id="mTit" style="font-size:22px"></h2><button type="button" class="ib" id="mX" aria-label="Fechar">×</button></div>
- <div id="mBody"></div><input type="file" id="compIn" accept="image/*,application/pdf" hidden><input type="file" id="notaIn" accept="image/*" hidden>
+ <div id="mBody"></div><input type="file" id="compIn" accept="image/*,application/pdf" hidden><input type="file" id="notaIn" accept="image/*" hidden><input type="file" id="notaCam" accept="image/*" capture="environment" hidden>
  <p class="note" id="mNote"></p>
  <p id="mErr" style="color:var(--red);font-size:14px;margin:0 0 8px"></p>
  <div class="row"><button type="button" class="btn g r" id="mDel" hidden>Excluir</button><span id="mAlt" class="row"></span><span class="sp"></span><button class="btn" id="mOk">Salvar</button></div>
@@ -614,7 +615,7 @@ function openTx(src,preset={}){const x=src||preset.x||{},isFix=!!src&&S.fix.some
   const fimTxt=o=>{if(o.t==='tr'||!parcel(o)||!(+o.n>0)||!o.d)return '';const n=Math.round(+o.n),pg=src?0:Math.max(0,Math.round(+o.pg||0)),ini=isFix?(x.since||o.d).slice(0,7):addK(o.d.slice(0,7),-pg);return `Parcela ${pg+1} de ${n}. Última em ${mLabel(addK(ini,n-1)).toLowerCase()}; depois disso some sozinha. `};
   const extra={note:o=>(preset.foto?(preset.lida?'Dados lidos da foto: confira o valor e a data antes de salvar. A foto fica anexada. ':'Não consegui ler tudo na foto: complete os campos. A foto fica anexada. '):'')+subTxt(o)+fimTxt(o)+(o.t!=='tr'&&(o.rep==='fixa'||o.rep==='var')&&!isFix?'Repete todo mês sem data para acabar. Ao salvar, você pode colocar o lembrete na agenda do celular. ':'')+(isFix?'Mudanças valem para todos os meses. Para mudar só o valor de um mês, use Contas a pagar.':cred(o)&&o.rep!=='uni'?'Conta fixa no cartão (ex.: streaming): entra todo mês na fatura.':''),init:formaInit};
   if(isFix){extra.del=()=>del('fix',x.id);extra.delLabel='Excluir com histórico';extra.alts=[{label:'Encerrar a partir de '+mLabel(cur),fn:()=>put('fix',{...x,until:addK(cur,-1)})},{label:'Lembrete no celular',fn:()=>{setTimeout(()=>askRem(x),0)}}]}
-  if(!src&&!preset.foto)extra.alts=[{label:'📷 Ler nota pela foto',fn:()=>{pickNota()}}];
+  if(!src&&!preset.foto)extra.alts=[{label:'📷 Ler nota pela foto',fn:()=>{setTimeout(pickNota,0)}}];
   else if(isTx){extra.del=()=>del('tx',x.id);extra.alts=[{label:compMeta('tx|'+x.id+'|0')?'📎 Ver nota / comprovante':'📎 Anexar nota / comprovante',fn:()=>{const k='tx|'+x.id+'|0';if(compMeta(k))setTimeout(()=>viewComp(k),0);else pickComp(k)}}]}
   modal(src?(isFix?'Editar conta mensal':x.t==='tr'?'Editar transferência':'Editar lançamento'):preset.foto?'Compra lida da nota':'Novo lançamento',spec,save,extra)}
 function subSum(o){return SUBM.reduce((s,[k])=>s+(+o['s_'+k]||0),0)}
@@ -829,7 +830,8 @@ function rpCsv(){if(!RP)return;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'
 
 /* ---------- leitura da nota pela foto (OCR no próprio aparelho, sem servidor) ---------- */
 let OCRW=null,NOTA_CANCEL=false;
-function pickNota(){const i=$('notaIn');i.value='';i.click()}
+function pickNota(){modal('Ler nota fiscal',[],()=>{},{okLabel:'Fechar',html:'<p style="margin-top:0">Fotografe a nota esticada, de frente e com boa luz. O app lê o valor, a data e a loja e lança em Mercado.</p><div class="row"><button type="button" class="btn" data-notasrc="cam" style="flex:1">📷 Tirar foto</button><button type="button" class="btn g" data-notasrc="gal" style="flex:1">🖼️ Galeria</button></div>'})}
+function pickNotaSrc(k){const i=$(k==='cam'?'notaCam':'notaIn');i.value='';i.click()}
 function loadScript(u){return new Promise((ok,no)=>{if(window.Tesseract)return ok();const sc=document.createElement('script');sc.src=u;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
 async function ocrWorker(){if(OCRW)return OCRW;await loadScript('ocr/tesseract.min.js');const base=new URL('ocr/',location.href).href;
   OCRW=await Tesseract.createWorker('por',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base.replace(/\/$/,''),gzip:true});return OCRW}
@@ -849,7 +851,7 @@ function parseNota(txt){const L=txt.split(/\n/).map(l=>l.trim()).filter(Boolean)
   const T=txt.toUpperCase();R.forma=/\bPIX\b/.test(T)?'pix':/D[EÉ]BITO/.test(T)?'debito':/CR[EÉ]DITO/.test(T)?'credito':/DINHEIRO/.test(T)?'dinheiro':'';
   R.cat=/POSTO|COMBUST|GASOLINA|ETANOL/.test(T)?'Combustível':/FARM[AÁ]CIA|DROGARIA|DROGA\s/.test(T)?'Saúde':/RESTAURANTE|LANCHONETE|PIZZARIA|HAMBURG/.test(T)?'Restaurante/delivery':'Mercado';
   return R}
-$('notaIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;NOTA_CANCEL=false;
+const onNota=async e=>{const f=e.target.files[0];if(!f)return;NOTA_CANCEL=false;
   modal('Lendo a nota…',[],()=>{NOTA_CANCEL=true},{okLabel:'Cancelar',html:'<p style="margin-top:0">Lendo a foto da nota. Leva alguns segundos.</p><p class="note" id="ocrSt">Preparando o leitor… (na primeira vez ele baixa uns 5 MB; depois fica no aparelho)</p><div class="bar2"><i id="ocrBar" style="width:5%"></i></div>'});
   let R={},lida=false;
   try{const w=await ocrWorker();if(NOTA_CANCEL)return;if($('ocrSt'))$('ocrSt').textContent='Lendo os números…';if($('ocrBar'))$('ocrBar').style.width='40%';
@@ -857,7 +859,8 @@ $('notaIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)
   catch(err){console.warn(err)}
   if(NOTA_CANCEL)return;closeModal();
   const x={t:'out',desc:R.desc||'',v:R.v??'',d:R.d||today(),cat:R.cat||'Mercado'};if(R.forma)x.forma=R.forma;
-  openTx(null,{x,foto:f,lida});if(!lida)toast('Não consegui ler o valor. Digite e salve: a foto fica anexada.')});
+  openTx(null,{x,foto:f,lida});if(!lida)toast('Não consegui ler o valor. Digite e salve: a foto fica anexada.')};
+$('notaIn').addEventListener('change',onNota);$('notaCam').addEventListener('change',onNota);
 function renderContas(){const k=cur,t=today(),it=MI(k);
   const fx=it.filter(x=>x.col==='fix'&&!x.cardItem),fut=it.filter(x=>x.col==='tx'&&!x.cardItem&&x.d>t),fat=faturas(k);
   const pOut=fx.filter(x=>x.t==='out'&&!x.pago),pIn=fx.filter(x=>x.t==='in'&&!x.pago).concat(fut.filter(x=>x.t==='in')),done=fx.filter(x=>x.pago);
@@ -948,6 +951,7 @@ document.addEventListener('click',e=>{
   const vg=e.target.closest('[data-vg]');if(vg){VG=vg.dataset.vg;document.querySelectorAll('[data-vg]').forEach(b=>b.classList.toggle('on',b===vg));renderVeh();return}
   const rv=e.target.closest('[data-rpveh]');if(rv){$('rpCat').value='';$('rpTipo').value='out';rpPreset(VG==='m0'?'m0':'ano');if(VG==='12'){$('rpDe').value=addK(nowK(),-11)+'-01';document.querySelectorAll('[data-rp]').forEach(x=>x.classList.remove('on'))}$('rpVeh').innerHTML='<option value="'+esc(rv.dataset.rpveh)+'"></option>';$('rpVeh').value=rv.dataset.rpveh;setTimeout(renderRel);return}
   const nt=e.target.closest('[data-nota]');if(nt){pickNota();return}
+  const ns=e.target.closest('[data-notasrc]');if(ns){pickNotaSrc(ns.dataset.notasrc);return}
   const io=e.target.closest('[data-icsone]');if(io){saveFile('lembrete.ics',buildIcs(io.dataset.icsone)).then(ok=>{$('mErr').textContent=ok?'':'Não foi possível baixar aqui. Use o Google Agenda.';if(ok)toast('Abra o arquivo baixado e toque em Adicionar.')});return}
   const dd=e.target.closest('[data-day]');if(dd){SEL=dd.dataset.day;renderAgenda();return}
   const lf=e.target.closest('[data-lf]');if(lf){LF=lf.dataset.lf;document.querySelectorAll('[data-lf]').forEach(b=>b.classList.toggle('on',b===lf));renderLanc()}});
